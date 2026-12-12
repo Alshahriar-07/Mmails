@@ -23,3 +23,7 @@
 - Fixed the Render TypeScript TS5108 failure: backend resolution now uses `module: "Node16"` with `moduleResolution: "Node16"` to retain CommonJS semantics; frontend remains on Vite's `ESNext`/`Bundler` settings.
 - Verified `npm run typecheck`, `npm run build`, and `npm test` after the TypeScript config change; all passed (43 backend tests). Confirmed emitted backend JavaScript still uses CommonJS `require`.
 - Did not deploy or modify any live cloud service.
+- Fixed the Render workspace dependency-install issue: the blueprint now runs `npm install --include=dev` before compiling, so strict TypeScript has the server compiler and `@types` packages even with `NODE_ENV=production`.
+- Confirmed `@types/cookie-parser`, `@types/cors`, `@types/express`, `@types/pg`, and `@types/sanitize-html` are declared in server devDependencies; `dotenv` is a server runtime dependency and its redundant devDependency entry was removed.
+- Ran `npm install --include=dev` from the repository root and verified the server manifest matches the package-lock workspace entry. Server Node16 and client ESNext/Bundler settings remain unchanged.
+- Verification after dependency/build configuration changes: `npm run typecheck` passed, `npm run build` passed, and `npm test` passed (43/43 backend tests).
