@@ -1,15 +1,15 @@
-::: {align="center"}
 # Mmails
 
-### Your emails. One place. Less hassle.
+![Mmails app icon](assets/icon.png)
 
-A conversation-first Gmail client designed to make email feel calmer,
-faster, and easier to manage.
+**A modern, conversation-first Gmail client.**
 
-**Web · Gmail · Smart organisation · OTP access**
+Mmails brings email conversations, focused organisation,
+verification-code access, and everyday Gmail workflows into one clean
+interface.
 
-**Built by [Eagox Studio](https://eagoxstudio.vercel.app/)**
-:::
+**Built by [Eagox Studio](https://eagoxstudio.vercel.app/)**\
+**Creator:** Md. Al Shahriar Sowan
 
 ------------------------------------------------------------------------
 
@@ -30,7 +30,7 @@ switching between tools.
 > and end-to-end Gmail operations still need to be tested by the project
 > owner with a real Google test account.
 
-## ✨ Features
+## Features
 
 ### Inbox and organisation
 
@@ -73,7 +73,7 @@ switching between tools.
 -   Responsive desktop, tablet, and mobile layouts.
 -   Reduced-motion support and touch-friendly mobile controls.
 
-## 🧱 Architecture
+## Architecture
 
 ``` text
                     ┌──────────────────────┐
@@ -131,7 +131,7 @@ switching between tools.
 └── TODO.md
 ```
 
-## 🚀 Getting started
+## Getting started
 
 ### Requirements
 
@@ -262,7 +262,7 @@ http://localhost:4000/api/health
 Open the web app, sign in with an authorised Google test account, grant
 the requested permissions, and complete onboarding.
 
-## 📱 Test on a phone over the same Wi-Fi
+## Test on a phone over the same Wi-Fi
 
 1.  Find your PC's current IPv4 address with `ipconfig`.
 2.  Start Vite with a LAN host binding:
@@ -291,7 +291,7 @@ The project includes a Windows LAN launcher (`Start-MMails-LAN.bat`)
 that can start local services and print available addresses. Use the
 launcher included in your current project checkout.
 
-## 📦 Production build
+## Production build
 
 ``` bash
 npm run build
@@ -308,7 +308,7 @@ OAuth redirect URI in Google Cloud; and provide secrets through the
 hosting provider's environment-variable settings. Use a managed
 MySQL-compatible database with backups and TLS.
 
-## ⚙️ Available scripts
+## Available scripts
 
   Command               Description
   --------------------- ----------------------------------------
@@ -319,43 +319,43 @@ MySQL-compatible database with backups and TLS.
   `npm run migrate`     Apply SQL migrations
   `npm start`           Start the compiled API
 
-## 🔌 API overview
+## API overview
 
 All API routes are under `/api`.
 
-  -----------------------------------------------------------------------
-  Area                                Main endpoints
-  ----------------------------------- -----------------------------------
-  Authentication                      `/auth/google/start`,
-                                      `/auth/google/callback`,
-                                      `/auth/status`, `/auth/logout`,
-                                      `/auth/disconnect`
+  ---------------------------------------------------------------------
+  Area                               Main endpoints
+  ---------------------------------- ----------------------------------
+  Authentication                     `/auth/google/start`,
+                                     `/auth/google/callback`,
+                                     `/auth/status`, `/auth/logout`,
+                                     `/auth/disconnect`
 
-  Account                             `/me`, `/auth/delete-account`
+  Account                            `/me`, `/auth/delete-account`
 
-  Messages                            `/messages`, `/messages/counts`,
-                                      `/messages/:threadId`
+  Messages                           `/messages`, `/messages/counts`,
+                                     `/messages/:threadId`
 
-  Organisation                        `/categories/move`,
-                                      `/categories/undo`,
-                                      `/categories/why/:threadId`,
-                                      `/rules`
+  Organisation                       `/categories/move`,
+                                     `/categories/undo`,
+                                     `/categories/why/:threadId`,
+                                     `/rules`
 
-  Sync                                `/sync/status`, `/sync`,
-                                      `/sync/older`
+  Sync                               `/sync/status`, `/sync`,
+                                     `/sync/older`
 
-  OTP                                 `/otp/recent`, `/otp/dismiss`
+  OTP                                `/otp/recent`, `/otp/dismiss`
 
-  Compose                             `/drafts`, `/send`
+  Compose                            `/drafts`, `/send`
 
-  Feeds                               `/updates`, `/saved`
+  Feeds                              `/updates`, `/saved`
 
-  Search                              `/search`
+  Search                             `/search`
 
-  Settings                            `/settings`
+  Settings                           `/settings`
 
-  Health                              `/health`
-  -----------------------------------------------------------------------
+  Health                             `/health`
+  ---------------------------------------------------------------------
 
 Authenticated routes require the session cookie. State-changing routes
 also validate the request origin. API errors use a consistent response
@@ -372,7 +372,7 @@ shape:
 }
 ```
 
-## 🔐 Security and privacy
+## Security and privacy
 
 -   OAuth access and refresh tokens are encrypted at rest using
     AES-256-GCM.
@@ -400,35 +400,36 @@ send-idempotency records.
 Mmails does **not** store full email bodies, attachment contents, or
 verification-code values in its database.
 
-## ✅ Verification
+## Verification
 
 Verification recorded on **12 December 2026**, against a real MySQL 8.4
 instance:
 
-  -----------------------------------------------------------------------
-  Check                               Result
-  ----------------------------------- -----------------------------------
-  TypeScript checks                   Passed
+  ---------------------------------------------------------------------
+  Check                              Result
+  ---------------------------------- ----------------------------------
+  TypeScript checks                  Passed
 
-  Production build                    Passed
+  Production build                   Passed
 
-  Vitest suite                        **32/32 passed**
+  Vitest suite                       **32/32 passed**
 
-  SQL migrations                      Applied; 14 application tables plus
-                                      migration tracking table verified
+  SQL migrations                     Applied; 14 application tables
+                                     plus migration tracking table
+                                     verified
 
-  Authenticated API smoke suite       **31/31 passed**
+  Authenticated API smoke suite      **31/31 passed**
 
-  Security negative checks            Cross-origin write rejected;
-                                      invalid recipients and executable
-                                      attachments rejected
+  Security negative checks           Cross-origin write rejected;
+                                     invalid recipients and executable
+                                     attachments rejected
 
-  Log inspection                      No test OTP, bearer token, JWT, or
-                                      email-body text found
+  Log inspection                     No test OTP, bearer token, JWT, or
+                                     email-body text found
 
-  Localhost and simulated LAN session Passed
-  checks                              
-  -----------------------------------------------------------------------
+  Localhost and simulated LAN        Passed
+  session checks                     
+  ---------------------------------------------------------------------
 
 ### Not yet verified end-to-end
 
@@ -443,7 +444,7 @@ a real Gmail account:
 These paths are implemented, but they are **not represented as
 live-tested** by the verification results above.
 
-## ⚠️ Current scope and limitations
+## Current scope and limitations
 
 -   MVP supports one Gmail account per Mmails user.
 -   Public release requires Google's applicable verification for
@@ -456,7 +457,7 @@ live-tested** by the verification results above.
 -   Native Android/Capacitor support and Firebase Cloud Messaging push
     notifications are future work, not part of this build.
 
-## 🗺️ Roadmap
+## Roadmap
 
 -   [ ] Complete real-account Gmail OAuth and end-to-end testing.
 -   [ ] Validate production deployment and managed database operations.
@@ -467,13 +468,9 @@ live-tested** by the verification results above.
 
 ------------------------------------------------------------------------
 
-::: {align="center"}
 **Mmails** is a product of **[Eagox
 Studio](https://eagoxstudio.vercel.app/)**.
 
 Created by **Md. Al Shahriar Sowan**.
 
 *Your emails. One place. Less hassle.*
-:::
-#   M m a i l s  
- 

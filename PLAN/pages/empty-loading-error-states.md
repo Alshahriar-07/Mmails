@@ -1,0 +1,2 @@
+# Page Plan — System States
+Loading: skeletons matching final layout, sync progress and retry when useful. Empty category: explain no messages currently match; offer Inbox or rule review. Offline: compact banner, show last-synced data and disable unsupported actions clearly. Errors: distinguish auth, permission, quota, network and server; actionable retry/reconnect; never expose stack traces or tokens. Confirm trash/disconnect. Provide Undo for reversible archive/category moves.

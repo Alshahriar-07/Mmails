@@ -1,0 +1,22 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: mmails-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: mmails_root
+      MYSQL_DATABASE: mmails
+      MYSQL_USER: mmails
+      MYSQL_PASSWORD: mmails_pass
+    ports:
+      - '3307:3306'
+    volumes:
+      - mmails-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-u', 'mmails', '-pmmails_pass']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mmails-mysql-data:

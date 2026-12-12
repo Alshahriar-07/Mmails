@@ -1,0 +1,2 @@
+# Page Plan — Updates
+Editorial/newsletter feed for selected social, promotional and newsletter emails. Header with Updates title and optional filters All/Social/Newsletters/Promotions. Cards show sender/logo, date, subject/title, preview and optional safe image. Actions: Open, Save, Archive. Newest first initially. Open launches original email in reader. Save stores message reference, not body. Remote images remain blocked until user opts in. Do not show every email here.
