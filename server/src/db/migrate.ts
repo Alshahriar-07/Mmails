@@ -11,6 +11,8 @@ async function runPostgresMigrations(): Promise<void> {
   const pool = new pg.Pool({
     connectionString: config.databaseUrl,
     ssl: config.databaseSsl ? { rejectUnauthorized: true } : false,
+    max: 1,
+    connectionTimeoutMillis: 10_000,
   });
   const client = await pool.connect();
   try {

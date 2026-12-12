@@ -164,6 +164,41 @@ describe('PostgreSQL SQL adapter', () => {
         TOKEN_ENCRYPTION_KEY: '',
       })).toThrow(/DATABASE_URL|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|TOKEN_ENCRYPTION_KEY/);
     });
+
+    it('rejects a placeholder PostgreSQL hostname before opening a database connection', () => {
+      expect(() => validateProductionEnvironment({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://postgres:example-password@POOLER_HOST:5432/postgres',
+        DATABASE_SSL: 'true',
+        GOOGLE_CLIENT_ID: 'client-id',
+        GOOGLE_CLIENT_SECRET: 'client-secret',
+        GOOGLE_REDIRECT_URI: 'https://mmails.vercel.app/api/auth/google/callback',
+        TOKEN_ENCRYPTION_KEY: 'encryption-key',
+      })).toThrow(/DATABASE_URL.*placeholder|placeholder.*DATABASE_URL/i);
+    });
+
+    it('rejects non-PostgreSQL database URLs', () => {
+      expect(() => validateProductionEnvironment({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'https://db.example.org/postgres',
+        GOOGLE_CLIENT_ID: 'client-id',
+        GOOGLE_CLIENT_SECRET: 'client-secret',
+        GOOGLE_REDIRECT_URI: 'https://mmails.vercel.app/api/auth/google/callback',
+        TOKEN_ENCRYPTION_KEY: 'encryption-key',
+      })).toThrow(/DATABASE_URL must contain complete PostgreSQL connection details/i);
+    });
+
+    it('does not allow PostgreSQL SSL to be disabled in production', () => {
+      expect(() => validateProductionEnvironment({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://postgres:test-password@localhost:5432/postgres',
+        DATABASE_SSL: 'false',
+        GOOGLE_CLIENT_ID: 'client-id',
+        GOOGLE_CLIENT_SECRET: 'client-secret',
+        GOOGLE_REDIRECT_URI: 'https://mmails.vercel.app/api/auth/google/callback',
+        TOKEN_ENCRYPTION_KEY: 'encryption-key',
+      })).toThrow(/DATABASE_SSL.*true/i);
+    });
   });
 
   describe('PostgreSQL migrations', () => {

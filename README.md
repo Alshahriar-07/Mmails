@@ -322,6 +322,13 @@ paste a direct database hostname, port, or username; use the dashboard
 value and copy the database password only into the hosting provider
 environment settings.
 
+The value is a complete PostgreSQL connection URI in the format
+`postgresql://<session-pooler-username>:<encoded-password>@<session-pooler-host>:<session-pooler-port>/<database-name>`.
+Copy the exact URI from Supabase, including its supplied host, port, and
+username. Do not enter literal placeholders such as `POOLER_HOST`.
+Production startup rejects incomplete or placeholder connection details,
+and requires TLS (`DATABASE_SSL=true`).
+
 Apply the PostgreSQL migrations while `DATABASE_URL` is set:
 
 ``` bash
@@ -364,6 +371,7 @@ Enter these Render environment values from the dashboard:
 |---|---|
 | `DATABASE_URL` | Supabase Session Pooler connection string |
 | `DATABASE_SSL` | `true` |
+| `DB_CONNECTION_LIMIT` | Optional; PostgreSQL pool size, defaults to `10` |
 | `GOOGLE_CLIENT_ID` | Google OAuth web client |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth web client |
 | `GOOGLE_REDIRECT_URI` | `https://mmails.vercel.app/api/auth/google/callback` |
@@ -414,14 +422,19 @@ not receive database or encryption credentials.
 - `.env.production.example`: Supabase/Render/Vercel placeholders.
 - `.env.example`: mixed local template with PostgreSQL values left blank.
 
-The production startup check requires `DATABASE_URL`,
+The production startup check requires a complete PostgreSQL `DATABASE_URL`,
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and
-`TOKEN_ENCRYPTION_KEY`.
+`TOKEN_ENCRYPTION_KEY`. `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and
+`DB_NAME` are for the local MySQL workflow; do not use them to configure the
+Render PostgreSQL connection.
 
 ### Troubleshooting
 
 - `missing DATABASE_URL`: set the exact Supabase Session Pooler URL on
   Render.
+- `getaddrinfo ENOTFOUND POOLER_HOST`: `DATABASE_URL` still contains a
+  placeholder hostname. Copy the full connection URI from the Supabase
+  Session Pooler dashboard; do not guess the host.
 - `SSL/TLS database error`: verify `DATABASE_SSL=true` and use the
   Session Pooler URL, not a guessed direct-host URL.
 - OAuth `redirect_uri_mismatch`: confirm Google contains the exact
