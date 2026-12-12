@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { buildMimeMessage, sanitizeFilename } from '../src/lib/mime';
 import { buildEmailDocument, sanitizeEmailHtml } from '../src/lib/email-html';
 import { decryptSecret, encryptSecret, hashToken } from '../src/lib/crypto';
 import { redactSensitiveText } from '../src/lib/logger';
+import { preparePostgresSql } from '../src/db/dialect';
+import { validateProductionEnvironment } from '../src/config/env';
+import { gmailPollerLockKey, waitForActivePolls } from '../src/services/sync-scheduler';
+import { shouldRetryGmailRequest } from '../src/services/gmail/client';
+import { isTrustedStateChange } from '../src/middleware/origin-check';
 
 describe('MIME builder', () => {
   const built = buildMimeMessage({
@@ -96,6 +103,122 @@ describe('email HTML sanitization', () => {
     const documentHtml = buildEmailDocument(sanitized, { allowRemoteImages: false });
     expect(documentHtml).toContain("default-src 'none'");
     expect(documentHtml).toContain('form-action');
+  });
+});
+
+describe('PostgreSQL SQL adapter', () => {
+  it('converts MySQL placeholders and time expressions', () => {
+    const sql = preparePostgresSql(
+      'SELECT * FROM sessions WHERE user_id = ? AND expires_at > NOW(3) AND expires_at < (NOW(3) - INTERVAL ? SECOND)',
+    );
+    expect(sql).toContain('user_id = $1');
+    expect(sql).toContain('expires_at > CURRENT_TIMESTAMP');
+    expect(sql).toContain("expires_at < (CURRENT_TIMESTAMP - ($2 * INTERVAL '1 second'))");
+  });
+
+  describe('CSRF origin protection', () => {
+    it('requires an Origin header for unsafe production requests', () => {
+      expect(isTrustedStateChange('POST', undefined, true)).toBe(false);
+      expect(isTrustedStateChange('GET', undefined, true)).toBe(true);
+    });
+  });
+
+  describe('Gmail poller', () => {
+    it('uses a stable PostgreSQL advisory-lock key', () => {
+      expect(gmailPollerLockKey()).toBe('mmails:gmail-poller');
+    });
+
+    it('waits for in-flight poll work before shutdown completes', async () => {
+      let finish: (() => void) | null = null;
+      const active = new Set<Promise<void>>([
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      ]);
+      let completed = false;
+      const waiting = waitForActivePolls(active).then(() => {
+        completed = true;
+      });
+      await Promise.resolve();
+      expect(completed).toBe(false);
+      finish?.();
+      await waiting;
+      expect(completed).toBe(true);
+    });
+  });
+
+  describe('Gmail request retry safety', () => {
+    it('does not retry POST send requests that may already have committed', () => {
+      expect(shouldRetryGmailRequest('POST', '/v1/users/me/messages/send', 0, 3)).toBe(false);
+      expect(shouldRetryGmailRequest('GET', '/v1/users/me/messages/123', 0, 3)).toBe(true);
+    });
+  });
+
+  describe('production environment validation', () => {
+    it('requires database, Google OAuth, and encryption settings in production', () => {
+      expect(() => validateProductionEnvironment({
+        NODE_ENV: 'production',
+        DATABASE_URL: '',
+        GOOGLE_CLIENT_ID: '',
+        GOOGLE_CLIENT_SECRET: '',
+        TOKEN_ENCRYPTION_KEY: '',
+      })).toThrow(/DATABASE_URL|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|TOKEN_ENCRYPTION_KEY/);
+    });
+  });
+
+  describe('PostgreSQL migrations', () => {
+    it('contains repeatable PostgreSQL-only migrations with no MySQL constructs', () => {
+      const migrationDir = path.resolve(__dirname, '../migrations/postgres');
+      expect(fs.existsSync(migrationDir)).toBe(true);
+      const files = fs.readdirSync(migrationDir).filter((file) => file.endsWith('.sql')).sort();
+      expect(files.length).toBeGreaterThanOrEqual(2);
+      const sql = files.map((file) => fs.readFileSync(path.join(migrationDir, file), 'utf8')).join('\n');
+      expect(sql).not.toMatch(/ENGINE=|TINYINT|DATETIME\(|ENUM\(|ON UPDATE CURRENT_TIMESTAMP|CHAR\(/i);
+      expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
+    });
+
+    describe('MySQL to PostgreSQL migration', () => {
+      it('is an insert-only, source-preserving migration tool', () => {
+        const scriptPath = path.resolve(__dirname, '../src/db/migrate-mysql-to-postgres.ts');
+        expect(fs.existsSync(scriptPath)).toBe(true);
+        const script = fs.readFileSync(scriptPath, 'utf8');
+        expect(script).toContain('ON CONFLICT DO NOTHING');
+        expect(script).not.toMatch(/\b(TRUNCATE|DROP TABLE|DELETE FROM)\b/i);
+      });
+    });
+  });
+
+  it('converts MySQL insert-ignore to PostgreSQL conflict-ignore', () => {
+    const sql = preparePostgresSql(
+      'INSERT IGNORE INTO sync_states (account_id) VALUES (?)',
+    );
+    expect(sql).toBe(
+      'INSERT INTO sync_states (account_id) VALUES ($1) ON CONFLICT DO NOTHING',
+    );
+  });
+
+  it('converts MySQL upserts and IF expressions', () => {
+    const sql = preparePostgresSql(
+      `INSERT INTO otp_dismissals (account_id, gmail_message_id) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE dismissed_at = NOW(3)`,
+    );
+    expect(sql).toContain('ON CONFLICT (account_id, gmail_message_id) DO UPDATE');
+    expect(sql).not.toContain('ON DUPLICATE');
+    expect(sql).toContain('dismissed_at = CURRENT_TIMESTAMP');
+
+    const conditional = preparePostgresSql(
+      'UPDATE mail_messages SET category = IF(category_source = ?, category, ?) WHERE id = ?',
+    );
+    expect(conditional).toContain("CASE WHEN category_source = $1 THEN category ELSE $2 END");
+  });
+
+  it('uses account and idempotency key as the send-attempt conflict target', () => {
+    const sql = preparePostgresSql(
+      `INSERT INTO send_attempts (idempotency_key, account_id, message_id_header, status)
+       VALUES (?, ?, ?, 'pending')
+       ON DUPLICATE KEY UPDATE status = 'pending'`,
+    );
+    expect(sql).toContain('ON CONFLICT (account_id, idempotency_key) DO UPDATE');
   });
 });
 

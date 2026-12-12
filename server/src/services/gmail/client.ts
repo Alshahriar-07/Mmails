@@ -40,6 +40,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function shouldRetryGmailRequest(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  attempt: number,
+  maxAttempts: number,
+): boolean {
+  if (attempt + 1 >= maxAttempts) return false;
+  if (method === 'POST' && /\/messages\/send(?:$|\?)/.test(path)) return false;
+  return true;
+}
+
 function buildQuery(query: RequestOptions['query']): string {
   if (!query) return '';
   const params = new URLSearchParams();
@@ -75,7 +86,7 @@ export class GmailClient {
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
     } catch {
-      if (attempt + 1 < this.maxAttempts) {
+      if (shouldRetryGmailRequest(options.method ?? 'GET', path, attempt, this.maxAttempts)) {
         await sleep(400 * 2 ** attempt);
         return this.send(path, options, attempt + 1);
       }
@@ -84,7 +95,7 @@ export class GmailClient {
 
     if (response.status === 401) {
       await invalidateAccessToken(this.accountId);
-      if (attempt === 0) {
+      if (attempt === 0 && shouldRetryGmailRequest(options.method ?? 'GET', path, attempt, this.maxAttempts)) {
         return this.send(path, options, attempt + 1);
       }
       await markNeedsReauth(this.accountId, 'Gmail rejected our access token.');
@@ -92,7 +103,7 @@ export class GmailClient {
     }
 
     if (response.status === 429 || (response.status === 403 && (await this.isQuotaResponse(response)))) {
-      if (attempt + 1 < this.maxAttempts) {
+      if (shouldRetryGmailRequest(options.method ?? 'GET', path, attempt, this.maxAttempts)) {
         const retryAfter = Number(response.headers.get('retry-after') ?? 0);
         const waitMs = retryAfter > 0 ? retryAfter * 1000 : 500 * 2 ** attempt;
         logger.warn('gmail_quota_backoff', { accountId: this.accountId, attempt, waitMs });
@@ -102,7 +113,7 @@ export class GmailClient {
       throw new GmailApiError(429, 'rate_limit', 'Gmail rate limit reached. Mmails will retry shortly.', true);
     }
 
-    if (response.status >= 500 && attempt + 1 < this.maxAttempts) {
+    if (response.status >= 500 && shouldRetryGmailRequest(options.method ?? 'GET', path, attempt, this.maxAttempts)) {
       await sleep(400 * 2 ** attempt);
       return this.send(path, options, attempt + 1);
     }

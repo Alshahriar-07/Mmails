@@ -1,12 +1,29 @@
 import type { RowDataPacket } from 'mysql2';
 import { config } from '../config/env';
-import { execute, query } from '../db/pool';
+import { execute, query, tryAdvisoryLock } from '../db/pool';
 import { logger } from '../lib/logger';
 import { cleanupExpiredSessions } from './sessions';
 import { syncAccount } from './sync';
 
 let syncTimer: NodeJS.Timeout | null = null;
 let cleanupTimer: NodeJS.Timeout | null = null;
+const activePolls = new Set<Promise<void>>();
+
+export function gmailPollerLockKey(): string {
+  return 'mmails:gmail-poller';
+}
+
+export async function waitForActivePolls(active: Set<Promise<void>> = activePolls): Promise<void> {
+  while (active.size > 0) {
+    await Promise.allSettled([...active]);
+  }
+}
+
+function runPollOnce(): void {
+  const poll = pollOnce();
+  activePolls.add(poll);
+  void poll.finally(() => activePolls.delete(poll));
+}
 
 async function pollOnce(): Promise<void> {
   try {
@@ -40,36 +57,61 @@ async function pollOnce(): Promise<void> {
   }
 }
 
-export function startSyncScheduler(): () => void {
+export function startSyncScheduler(): () => Promise<void> {
   if (!config.gmail.pollEnabled) {
     logger.info('sync_scheduler_disabled');
-    return () => undefined;
+    return async () => undefined;
   }
 
-  const interval = config.gmail.pollIntervalMs;
-  syncTimer = setInterval(() => {
-    void pollOnce();
-  }, interval);
-  syncTimer.unref();
+  let stopped = false;
+  let releaseLock: (() => Promise<void>) | null = null;
 
-  const kickoff = setTimeout(() => {
-    void pollOnce();
-  }, 5_000);
-  kickoff.unref();
-
-  cleanupTimer = setInterval(
-    () => {
-      void cleanupExpiredSessions().catch((error) => logger.warn('session_cleanup_failed', { error }));
-    },
-    60 * 60 * 1000,
-  );
-  cleanupTimer.unref();
-
-  logger.info('sync_scheduler_started', { intervalMs: interval });
-  return () => {
+  const stop = async () => {
+    stopped = true;
     if (syncTimer) clearInterval(syncTimer);
     if (cleanupTimer) clearInterval(cleanupTimer);
     syncTimer = null;
     cleanupTimer = null;
+    await waitForActivePolls();
+    if (releaseLock) await releaseLock();
   };
+
+  const interval = config.gmail.pollIntervalMs;
+  void (async () => {
+    try {
+      const lock = await tryAdvisoryLock(gmailPollerLockKey());
+      if (!lock.acquired) {
+        logger.info('sync_scheduler_not_active', { reason: 'another-instance-holds-lock' });
+        return;
+      }
+      if (stopped) {
+        await lock.release();
+        return;
+      }
+      releaseLock = lock.release;
+      syncTimer = setInterval(() => {
+        runPollOnce();
+      }, interval);
+      syncTimer.unref();
+
+      const kickoff = setTimeout(() => {
+        runPollOnce();
+      }, 5_000);
+      kickoff.unref();
+
+      cleanupTimer = setInterval(
+        () => {
+          void cleanupExpiredSessions().catch((error) => logger.warn('session_cleanup_failed', { error }));
+        },
+        60 * 60 * 1000,
+      );
+      cleanupTimer.unref();
+
+      logger.info('sync_scheduler_started', { intervalMs: interval });
+    } catch (error) {
+      logger.warn('sync_scheduler_lock_failed', { error });
+    }
+  })();
+
+  return stop;
 }

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../lib/errors';
 import { findAccountForUser, findUserById } from '../services/accounts';
-import { SESSION_COOKIE, getSessionUserId } from '../services/sessions';
+import { SESSION_COOKIE, getSessionUserId, touchSession } from '../services/sessions';
 
 export async function attachAuthContext(req: Request, _res: Response, next: NextFunction): Promise<void> {
   try {
@@ -10,7 +10,10 @@ export async function attachAuthContext(req: Request, _res: Response, next: Next
       const userId = await getSessionUserId(token);
       if (userId) {
         const user = await findUserById(userId);
-        if (user) req.auth = { user, sessionToken: token };
+        if (user) {
+          req.auth = { user, sessionToken: token };
+          await touchSession(token);
+        }
       }
     }
     next();

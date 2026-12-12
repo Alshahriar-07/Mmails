@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: mmails-api
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start -w @mmails/server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: APP_ORIGIN
+        value: https://mmails.vercel.app
+      - key: API_PUBLIC_URL
+        value: https://mmails.vercel.app/api
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://mmails.vercel.app
+      - key: OAUTH_SUCCESS_REDIRECT
+        value: https://mmails.vercel.app
+      - key: GOOGLE_REDIRECT_URI
+        value: https://mmails.vercel.app/api/auth/google/callback
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: SESSION_COOKIE_SECURE
+        value: true

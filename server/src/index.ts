@@ -34,10 +34,12 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = (signal: string) => {
     logger.info('shutdown_requested', { signal });
-    stopScheduler();
-    server.close(() => {
-      void closePool().finally(() => process.exit(0));
-    });
+    void (async () => {
+      await stopScheduler();
+      server.close(() => {
+        void closePool().finally(() => process.exit(0));
+      });
+    })();
     setTimeout(() => process.exit(1), 10_000).unref();
   };
 

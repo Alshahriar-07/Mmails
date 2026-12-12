@@ -26,7 +26,8 @@ switching between tools.
 
 > **Project status:** Functional MVP. The application, database schema,
 > migrations, unit tests, and authenticated API smoke suite have been
-> implemented and verified against MySQL 8.4. Live Gmail account consent
+> implemented and verified against MySQL 8.4. PostgreSQL/Supabase support
+> and manual deployment configuration have been prepared. Live Gmail account consent
 > and end-to-end Gmail operations still need to be tested by the project
 > owner with a real Google test account.
 
@@ -88,7 +89,7 @@ switching between tools.
 └────────────────────┘   └─────────┬──────────┘
                                    │
                          ┌─────────▼──────────┐
-                         │      MySQL 8       │
+                         │  MySQL 8 / PostgreSQL│
                          │  Metadata + state  │
                          └────────────────────┘
 ```
@@ -98,7 +99,7 @@ switching between tools.
   Web client         React, TypeScript, Vite
   UI                 Tailwind CSS, Framer Motion, Lucide
   API                Node.js, Express, TypeScript
-  Database           MySQL 8
+  Database           MySQL 8 local / Supabase PostgreSQL production
   Authentication     Google OAuth 2.0
   Mail integration   Gmail REST API
   Tests              Vitest
@@ -305,8 +306,147 @@ For an HTTPS deployment, set `NODE_ENV=production` and
 `SESSION_COOKIE_SECURE=true`; bind the API to `0.0.0.0`; configure the
 production `APP_ORIGIN` and `API_PUBLIC_URL`; register the exact HTTPS
 OAuth redirect URI in Google Cloud; and provide secrets through the
-hosting provider's environment-variable settings. Use a managed
-MySQL-compatible database with backups and TLS.
+hosting provider's environment-variable settings.
+
+## Production deployment (manual)
+
+### Supabase PostgreSQL
+
+Supabase is the production database target. Copy the exact **Session
+Pooler** connection string from:
+
+`Supabase Dashboard -> Project Settings -> Database -> Connection string -> Session pooler`
+
+Set it as `DATABASE_URL` and set `DATABASE_SSL=true`. Do not invent or
+paste a direct database hostname, port, or username; use the dashboard
+value and copy the database password only into the hosting provider
+environment settings.
+
+Apply the PostgreSQL migrations while `DATABASE_URL` is set:
+
+``` bash
+npm run migrate -w @mmails/server
+```
+
+The migration runner uses a PostgreSQL advisory lock and records applied
+filenames in `schema_migrations`. PostgreSQL migrations enable RLS on all
+application tables and intentionally create no public Data API policies.
+Supabase Data API exposure therefore does not grant public table access.
+
+To copy an existing MySQL database into PostgreSQL without overwriting
+PostgreSQL rows:
+
+``` bash
+npm run migrate:mysql-to-postgres -w @mmails/server
+```
+
+This script only reads the configured MySQL source and inserts missing
+target rows with conflict-ignore behavior. It never truncates, drops, or
+updates source or target data. Back up both databases before running it
+and verify row counts before switching the application.
+
+MySQL remains the default local database workflow. Setting
+`DATABASE_URL` selects PostgreSQL mode; leaving it unset retains
+`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`.
+
+### Render backend
+
+Render configuration is prepared in `render.yaml`:
+
+- Build: `npm install && npm run build`
+- Start: `npm run start -w @mmails/server`
+- Health check: `/api/health`
+- Listen: Render supplies `PORT`; the server binds `0.0.0.0`
+
+Enter these Render environment values from the dashboard:
+
+| Variable | Source |
+|---|---|
+| `DATABASE_URL` | Supabase Session Pooler connection string |
+| `DATABASE_SSL` | `true` |
+| `GOOGLE_CLIENT_ID` | Google OAuth web client |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth web client |
+| `GOOGLE_REDIRECT_URI` | `https://mmails.vercel.app/api/auth/google/callback` |
+| `TOKEN_ENCRYPTION_KEY` | Existing 32-byte base64 key; never rotate it automatically |
+| `APP_ORIGIN` | `https://mmails.vercel.app` |
+| `API_PUBLIC_URL` | `https://mmails.vercel.app/api` |
+| `CORS_ALLOWED_ORIGINS` | `https://mmails.vercel.app` |
+| `OAUTH_SUCCESS_REDIRECT` | `https://mmails.vercel.app` |
+| `SESSION_COOKIE_SECURE` | `true` |
+| `SESSION_TTL_DAYS` | `30` or your chosen explicit value |
+
+Render provides the public backend hostname. Copy that hostname into
+`vercel.json` only after choosing the exact Render service URL; the
+repository intentionally contains a placeholder rather than a guessed
+hostname.
+
+### Vercel frontend
+
+`vercel.json` sends `/api/:path*` to the Render backend before applying
+the SPA fallback. Replace `RENDER_SERVICE_NAME.onrender.com` with the
+actual Render HTTPS service host, then deploy the frontend manually.
+
+Preserve these origins:
+
+``` text
+Frontend: https://mmails.vercel.app
+Public API: https://mmails.vercel.app/api
+OAuth login start: https://mmails.vercel.app/api/auth/google/start
+OAuth callback: https://mmails.vercel.app/api/auth/google/callback
+```
+
+The callback is not `/start`. Google OAuth must register the callback
+URL, while the browser-facing login URL remains `/start`.
+
+### Google OAuth
+
+In Google Cloud Console, register:
+
+- Authorized JavaScript origin: `https://mmails.vercel.app`
+- Authorized redirect URI: `https://mmails.vercel.app/api/auth/google/callback`
+
+Keep the Google OAuth client secret in Render only. The frontend must
+not receive database or encryption credentials.
+
+### Environment templates
+
+- `.env.development.example`: MySQL localhost development.
+- `.env.production.example`: Supabase/Render/Vercel placeholders.
+- `.env.example`: mixed local template with PostgreSQL values left blank.
+
+The production startup check requires `DATABASE_URL`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and
+`TOKEN_ENCRYPTION_KEY`.
+
+### Troubleshooting
+
+- `missing DATABASE_URL`: set the exact Supabase Session Pooler URL on
+  Render.
+- `SSL/TLS database error`: verify `DATABASE_SSL=true` and use the
+  Session Pooler URL, not a guessed direct-host URL.
+- OAuth `redirect_uri_mismatch`: confirm Google contains the exact
+  `/api/auth/google/callback` production URL.
+- Session or handoff cookie missing: verify HTTPS, `Secure=true`,
+  Vercel proxying, and `APP_ORIGIN=https://mmails.vercel.app`.
+- CORS/403 origin rejection: ensure no unapproved public origin is
+  present in `CORS_ALLOWED_ORIGINS`.
+- Poller inactive: another healthy instance holds the PostgreSQL
+  advisory lock; the lock is process-safe across restarts and instances.
+- Health check degraded: inspect database connectivity and
+  `DATABASE_URL`; do not expose database password values in logs.
+
+### Production launch checklist
+
+- [ ] Supabase Session Pooler URL copied from the dashboard
+- [ ] PostgreSQL migrations applied and RLS inspected
+- [ ] Existing MySQL migration completed and row counts verified
+- [ ] Gmail refresh/access tokens remain decryptable with the existing key
+- [ ] Render service uses the free or chosen plan, dynamic `PORT`, and health path
+- [ ] Vercel `/api/*` destination points to the actual Render HTTPS hostname
+- [ ] Google JavaScript origin and callback URI registered exactly
+- [ ] Secure, HttpOnly, SameSite session cookies verified
+- [ ] `/api/health` returns `database: "ok"` before launch
+- [ ] Live Gmail and Google OAuth paths tested with a real test account
 
 ## Available scripts
 
@@ -317,6 +457,7 @@ MySQL-compatible database with backups and TLS.
   `npm run typecheck`   TypeScript checks for both workspaces
   `npm test`            Run the Vitest test suite
   `npm run migrate`     Apply SQL migrations
+  `npm run migrate:mysql-to-postgres -w @mmails/server` Copy existing MySQL rows into PostgreSQL
   `npm start`           Start the compiled API
 
 ## API overview

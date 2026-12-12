@@ -54,6 +54,8 @@ const envSchema = z.object({
   OTP_RECENT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
   MAX_ATTACHMENT_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   JSON_BODY_LIMIT: z.string().default('40mb'),
+  DATABASE_URL: z.string().url().or(z.literal('')).default(''),
+  DATABASE_SSL: booleanString.default(true),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -134,9 +136,28 @@ export const config = {
   },
   jsonBodyLimit: env.JSON_BODY_LIMIT,
   encryptionKey: resolveEncryptionKey(),
+  dbDialect: env.DATABASE_URL ? ('postgres' as const) : ('mysql' as const),
+  databaseUrl: env.DATABASE_URL,
+  databaseSsl: env.DATABASE_SSL,
 } as const;
 
 export type AppConfig = typeof config;
+
+export function validateProductionEnvironment(values: NodeJS.ProcessEnv): void {
+  if (values.NODE_ENV !== 'production') return;
+  const missing = [
+    ['DATABASE_URL', values.DATABASE_URL],
+    ['GOOGLE_CLIENT_ID', values.GOOGLE_CLIENT_ID],
+    ['GOOGLE_CLIENT_SECRET', values.GOOGLE_CLIENT_SECRET],
+    ['GOOGLE_REDIRECT_URI', values.GOOGLE_REDIRECT_URI],
+    ['TOKEN_ENCRYPTION_KEY', values.TOKEN_ENCRYPTION_KEY],
+  ].filter(([, value]) => !value?.trim()).map(([name]) => name);
+  if (missing.length > 0) {
+    throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
+  }
+}
+
+validateProductionEnvironment(process.env);
 
 // A public (non-loopback) OAuth callback must be HTTPS: Google does not accept
 // arbitrary private-LAN IP redirect URIs. Local development may stay on HTTP.
