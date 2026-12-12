@@ -1,129 +1,227 @@
+::: {align="center"}
 # Mmails
 
-**Modern mail for Gen Z.** Mmails is a Gmail-connected, conversation-first email client that organises mail into calm threads, sorts it automatically, keeps verification codes one tap away, and lets you read, search, compose and send without leaving the app.
+### Your emails. One place. Less hassle.
 
-- **Publisher:** Eagox Studio
-- **Creator:** Md Al Shahriar Sowan
-- **Stack:** React + TypeScript + Vite + Tailwind CSS + Framer Motion + Lucide · Node.js + Express + TypeScript · MySQL 8 · Google OAuth 2.0 + Gmail REST API
+A conversation-first Gmail client designed to make email feel calmer,
+faster, and easier to manage.
 
-> **Status — functional MVP.** All application code, the schema, migrations, unit tests and a 31-check authenticated API smoke suite are complete and verified against MySQL 8.4. A real Gmail account sign-in, live sync and live send require the owner to complete Google consent in a browser; those live calls are **not** claimed as tested. See [Verification](#verification-performed).
+**Web · Gmail · Smart organisation · OTP access**
 
----
+**Built by [Eagox Studio](https://eagoxstudio.vercel.app/)**
+:::
 
-## Features
+------------------------------------------------------------------------
 
-- **Gmail OAuth 2.0** with state + PKCE, encrypted token storage, opaque server sessions and one-click disconnect that revokes the Google grant.
-- **Real Gmail sync** — latest 30 days on first run, paginated initial sync, History API incremental sync, on-demand older pages, duplicate-safe upserts and controlled full resync when a history cursor expires.
-- **Conversation system** keyed by Gmail `threadId`; messages are never merged just because a sender matches.
-- **Automatic categories** — Inbox, Auth, Channels, GitHub, Others — plus a separate **Updates** feed. Classification priority: confirmed Auth/OTP → manual correction → ordered user rules → defaults (GitHub → Social/Updates → Channels → Inbox → Others).
-- **Rules and corrections** — create/order/disable rules, test them against recent mail, move a message/thread/sender/domain, see **why** a conversation is where it is, undo the last change. Moving likely security mail out of Auth requires an explicit acknowledgement.
-- **OTP detection** — conservative, confidence-based, extracted in memory only. Recent high-confidence codes (default 5 minutes) appear in a copyable dialog on app open and while the app is running. Codes are never stored, logged, pushed or sent to analytics. Uncertain codes stay in Auth without a popup.
-- **Safe reader** — sanitized HTML in a sandboxed iframe, remote images blocked by default (with opt-in), scripts/forms/frames stripped, attachments proxied with safe filenames, reply / reply-all / forward, archive, trash, star, read state.
-- **Compose** — To/Cc/Bcc, subjects, plain-text-to-HTML body, attachments, Gmail draft autosave, and **Undo Send** (6 second client-side hold). Sends are idempotent and an ambiguous timeout is resolved by checking the Gmail Sent folder for the generated Message-ID before any retry.
-- **Search** through Gmail (`q`, sender, subject, date range, unread, attachment, category) with loading, empty and error states.
-- **Profile and Settings** — theme (light/dark/system), accent, text size, density, page size, category visibility/order, OTP popup preferences, notifications, remote-image policy, sync status/manual sync, privacy controls, disconnect and account deletion. Every visible control works or is explicitly marked unavailable.
-- **Responsive** — desktop sidebar + list + reading pane, tablet single pane, mobile bottom navigation (Home, Compose, Updates, Profile) with a horizontally scrollable category rail and 44 px touch targets. Reduced-motion support throughout.
+## Overview
 
----
+Mmails is a Gmail-connected email management platform that brings
+conversations, important messages, verification codes, and everyday
+email actions into one focused interface.
 
-## Repository layout
+Instead of treating your inbox as an endless list, Mmails organises
+messages into conversations and practical categories. Connect Gmail,
+find what matters, read safely, and compose or reply without constantly
+switching between tools.
 
+> **Project status:** Functional MVP. The application, database schema,
+> migrations, unit tests, and authenticated API smoke suite have been
+> implemented and verified against MySQL 8.4. Live Gmail account consent
+> and end-to-end Gmail operations still need to be tested by the project
+> owner with a real Google test account.
+
+## ✨ Features
+
+### Inbox and organisation
+
+-   **Conversation-first inbox** --- messages are grouped by Gmail
+    thread ID.
+-   **Automatic categories** --- Inbox, Auth, Channels, GitHub, and
+    Others.
+-   **Separate Updates feed** for social and promotional-style updates.
+-   **Custom rules and corrections** --- create, order, disable, test,
+    and apply rules.
+-   **Explainable organisation** --- see why a conversation was placed
+    in a category.
+-   **Undo support** for the most recent manual move.
+
+### Gmail workflow
+
+-   Google OAuth 2.0 sign-in with state validation and PKCE.
+-   Initial sync of recent mail, incremental sync using Gmail History
+    API, and on-demand older mail.
+-   Read, archive, trash, star, search, reply, reply-all, and forward.
+-   Compose with To, Cc, Bcc, attachments, and Gmail draft autosave.
+-   Six-second Undo Send window and idempotent send handling.
+-   Manual sync and visible sync status.
+
+### OTP and verification codes
+
+-   Detects likely verification codes using confidence-based matching.
+-   Recent, high-confidence codes can appear in a copyable popup.
+-   Uncertain matches remain in the Auth category without a popup.
+-   Code values are extracted in memory only: they are not stored in the
+    database, logs, notifications, or analytics.
+
+### Reading and personalisation
+
+-   Email HTML is sanitised and rendered in a sandboxed iframe.
+-   Remote images are blocked by default and can be enabled by the user.
+-   Light, dark, and system themes.
+-   Accent, text size, density, page size, category visibility, and OTP
+    preferences.
+-   Responsive desktop, tablet, and mobile layouts.
+-   Reduced-motion support and touch-friendly mobile controls.
+
+## 🧱 Architecture
+
+``` text
+                    ┌──────────────────────┐
+                    │      Gmail API      │
+                    └──────────┬───────────┘
+                               │ OAuth 2.0
+                               │
+┌────────────────────┐   ┌─────▼──────────────┐
+│   React Web App    │◄─►│  Node.js / Express │
+│ React + TypeScript │   │    REST API        │
+│ Vite + Tailwind    │   │    TypeScript      │
+└────────────────────┘   └─────────┬──────────┘
+                                   │
+                         ┌─────────▼──────────┐
+                         │      MySQL 8       │
+                         │  Metadata + state  │
+                         └────────────────────┘
 ```
+
+  Layer              Technology
+  ------------------ -------------------------------------
+  Web client         React, TypeScript, Vite
+  UI                 Tailwind CSS, Framer Motion, Lucide
+  API                Node.js, Express, TypeScript
+  Database           MySQL 8
+  Authentication     Google OAuth 2.0
+  Mail integration   Gmail REST API
+  Tests              Vitest
+
+### Repository layout
+
+``` text
 .
-├── assets/                    # Supplied brand assets (source)
-├── client/                    # React SPA
-│   ├── public/                # icon.png, icon.ico, favicon.ico, manifest
+├── assets/                 # Original brand assets
+├── client/                 # React web application
+│   ├── public/
 │   └── src/
-│       ├── components/        # Shell, reader, dialogs, primitives
-│       ├── context/           # Auth, mail data, toasts
-│       ├── lib/               # API client + helpers
-│       └── pages/             # Login, Onboarding, Home, Compose, Updates, …
+│       ├── components/
+│       ├── context/
+│       ├── lib/
+│       └── pages/
 ├── server/
-│   ├── migrations/            # 001_init.sql (14 tables + schema_migrations)
+│   ├── migrations/         # SQL schema migrations
 │   ├── src/
-│   │   ├── config/            # Env loading + validation
-│   │   ├── db/                # Pool, migrations runner
-│   │   ├── lib/               # Crypto, errors, logger, sanitizer
-│   │   ├── middleware/        # Auth, origin check, rate limits, errors
-│   │   ├── routes/            # auth, me, messages, categories, rules, sync,
-│   │   │                      # otp, search, updates/saved, settings, compose
-│   │   └── services/          # Gmail client, sync, classify, OTP, send, tokens…
-│   └── tests/                 # Vitest: OTP, classification, security
-├── PLAN/                      # Product specification (source of truth)
-├── docker-compose.yml         # Local MySQL 8.4
+│   │   ├── config/
+│   │   ├── db/
+│   │   ├── lib/
+│   │   ├── middleware/
+│   │   ├── routes/
+│   │   └── services/
+│   └── tests/
+├── PLAN/                   # Product specification
+├── docker-compose.yml
 ├── CHANGELOG.md
 └── TODO.md
 ```
 
----
+## 🚀 Getting started
 
-## Getting started
+### Requirements
 
-### Prerequisites
-
-- Node.js **20.11+** and npm 10+
-- MySQL **8.0+** (Docker is the easiest path)
-- A Google Cloud project with an OAuth 2.0 **Web application** client
+-   Node.js **20.11+**
+-   npm **10+**
+-   MySQL **8.0+** (Docker is recommended)
+-   A Google Cloud project with an OAuth 2.0 **Web application** client
 
 ### 1. Install dependencies
 
-```bash
+Run from the repository root:
+
+``` bash
 npm install
 ```
 
-### 2. Start a database
+### 2. Start MySQL
 
-With Docker:
-
-```bash
+``` bash
 docker compose up -d db
 ```
 
-This creates database `mmails`, user `mmails` / password `mmails_pass` on port **`3307`**, with a persistent volume. The default `server/.env` and `DB_PORT` use 3307 so the app never collides with a local MySQL on 3306. If you use an existing MySQL server, create the database and user yourself and update `DB_*` in the environment file.
+The included Docker Compose configuration uses:
 
-### 3. Configure the server
+  Setting    Value
+  ---------- ---------------
+  Database   `mmails`
+  User       `mmails`
+  Password   `mmails_pass`
+  Port       `3307`
 
-```bash
+The database uses a persistent Docker volume. If you use an existing
+MySQL instance instead, create the database and user yourself, then
+update the `DB_*` variables.
+
+### 3. Configure environment variables
+
+The API reads `server/.env` as its canonical environment file. It falls
+back to a repository-root `.env` only when `server/.env` is absent.
+Process environment variables take precedence.
+
+``` bash
 cp .env.example server/.env
-openssl rand -base64 32     # paste into TOKEN_ENCRYPTION_KEY
+openssl rand -base64 32
 ```
 
-Environment loading rules:
+Paste the generated value into `TOKEN_ENCRYPTION_KEY`. At minimum,
+configure:
 
-- The API reads **`server/.env`** (canonical), falling back to a repository-root `.env` only when `server/.env` is absent.
-- Variables already present in the process environment always win, so deployment secrets can be injected without a file.
-- `.env` files are git-ignored. Never commit them.
+``` ini
+NODE_ENV=development
+PORT=4000
 
-Fill in at minimum:
+APP_ORIGIN=http://localhost:5173
+API_PUBLIC_URL=http://localhost:4000
 
-```ini
+DB_HOST=127.0.0.1
 DB_PORT=3307
 DB_USER=mmails
 DB_PASSWORD=mmails_pass
 DB_NAME=mmails
-TOKEN_ENCRYPTION_KEY=<32 random bytes, base64>
+
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=http://localhost:4000/api/auth/google/callback
+
+TOKEN_ENCRYPTION_KEY=<generated-base64-key>
 ```
 
-### 4. Create the Google OAuth client
+Keep `.env` files private. **Never commit OAuth credentials, database
+passwords, or encryption keys.**
 
-In [Google Cloud Console](https://console.cloud.google.com/) → APIs & Services:
+### 4. Configure Google OAuth
 
-1. Enable the **Gmail API**.
-2. Configure the OAuth consent screen (External is fine for testing).
-3. Create credentials → **OAuth client ID** → **Web application**.
-4. Authorised JavaScript origin: `http://localhost:5173` (add your LAN origin too, e.g. `http://192.168.0.100:5173`)
-5. Authorised redirect URIs (add both):
-   - `http://localhost:4000/api/auth/google/callback`
-   - `http://192.168.0.100:4000/api/auth/google/callback` — the launcher prints the exact LAN URI for your current IP
-6. Add your own Google account under **Test users** while the app is unverified.
+In [Google Cloud Console](https://console.cloud.google.com/):
 
-Mmails derives the OAuth callback from the browser's host (localhost or LAN IP) and stores that origin with the single-use state. Both callback URIs must be registered in Google Cloud; the app never redirects a LAN login to localhost.
+1.  Select or create a Google Cloud project.
+2.  Enable the **Gmail API**.
+3.  Configure the OAuth consent screen.
+4.  Create an OAuth client ID with application type **Web application**.
+5.  Add the authorised JavaScript origin: `http://localhost:5173`.
+6.  Add the authorised redirect URI:
+    `http://localhost:4000/api/auth/google/callback`.
+7.  Add your Google account as a test user while the app is in testing
+    mode.
+8.  Put the client ID and secret in `server/.env`, then restart the API.
 
-Paste the client ID and secret into `server/.env`, then restart the API.
+Implemented scopes:
 
-Requested scopes (minimum for the implemented features):
-
-```
+``` text
 openid
 email
 profile
@@ -131,172 +229,251 @@ https://www.googleapis.com/auth/gmail.modify
 https://www.googleapis.com/auth/gmail.send
 ```
 
-`gmail.modify` and `gmail.send` are Google **restricted scopes**. Test users work without review, but a public launch requires Google OAuth verification and a **CASA security assessment**. Mmails does not request full mailbox deletion scope and never requests your Google password.
+`gmail.modify` and `gmail.send` are restricted Gmail scopes. A public
+launch requires Google's applicable OAuth verification and security
+assessment. Test-user access is suitable for development, subject to
+Google's current project and consent-screen requirements.
 
-> **Enable the Gmail API itself.** Sign-in can succeed while Gmail calls fail with `403` if the API is disabled. Open Google Cloud Console → APIs & Services → Library → **Gmail API** → Enable (direct link: `https://console.developers.google.com/apis/api/gmail.googleapis.com/overview?project=YOUR_PROJECT_ID`), wait a minute, then use **Sync now**. Mmails shows “The Gmail API is disabled for this Google Cloud project” for this case.
+**Important:** Enabling Google sign-in is not the same as enabling Gmail
+API access. If Gmail requests return `403`, confirm that Gmail API is
+enabled for the same Google Cloud project.
 
-### 5. Run migrations
+### 5. Run database migrations
 
-```bash
+``` bash
 npm run migrate
 ```
 
-Migrations are also applied automatically at API startup, so this is mainly for CI or a first explicit check.
+Migrations are also applied automatically when the API starts. Running
+this command explicitly is useful for an initial setup or CI check.
 
-### 6. Develop
+### 6. Start development
 
-```bash
+``` bash
 npm run dev
 ```
 
-- Web: <http://localhost:5173> (Vite proxies `/api` to the API)
-- API: <http://localhost:4000> (`GET /api/health`)
+The API health endpoint is:
 
-Sign in with the Google test user, approve the scopes, and the onboarding screen will trigger the first 30-day sync.
-
-### 7. One-click LAN start (Windows)
-
-Double-click **`Start-MMails-LAN.bat`** in the project root. It can be launched from any directory:
-
-- resolves the project root from the BAT file itself
-- checks Node.js, npm and workspace dependencies
-- verifies MySQL on the port in `server/.env` (3307), starting the existing `mmails-mysql` container or `docker compose up -d db` when needed
-- starts the API and Vite on `0.0.0.0`, preserving the browser's host for OAuth
-- detects the active LAN IPv4 (for example `192.168.0.103`), prints LOCAL / LAN / BACKEND URLs and opens the app
-- skips services that are already listening, so re-running it does not create duplicates
-- never prints `.env` values
-
-For a LAN phone login, register `http://<detected-LAN-IP>:4000/api/auth/google/callback` in Google Cloud. If another device cannot connect, allow Node.js on **Private networks** for inbound TCP **4000** and **5173** in Windows Defender Firewall; do not disable the firewall.
-
-Run `Start-MMails-LAN.bat --check` to validate the environment without starting any service.
-
-### 8. Production build
-
-```bash
-npm run build     # server tsc + client tsc/vite
-npm start         # API on :4000, also serves client/dist
+``` text
+http://localhost:4000/api/health
 ```
 
-Open <http://localhost:4000>. For HTTPS deployment set `SESSION_COOKIE_SECURE=true`, bind `HOST=0.0.0.0`, and update `APP_ORIGIN`, `API_PUBLIC_URL` and the registered Google redirect URIs to the public origin.
+Open the web app, sign in with an authorised Google test account, grant
+the requested permissions, and complete onboarding.
 
----
+## 📱 Test on a phone over the same Wi-Fi
 
-## Scripts
+1.  Find your PC's current IPv4 address with `ipconfig`.
+2.  Start Vite with a LAN host binding:
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | API (tsx watch) + Vite dev server together |
-| `npm run build` | Type-check and build server and client |
-| `npm run typecheck` | TypeScript checks for both workspaces |
-| `npm test` | Vitest suite (OTP, classification, security) |
-| `npm run migrate` | Apply SQL migrations |
-| `npm start` | Run the compiled API (serves `client/dist` when present) |
+``` bash
+npm run dev -- --host 0.0.0.0
+```
 
-## Configuration reference
+3.  Make sure the API listens on `0.0.0.0` and the frontend uses the
+    PC's LAN IP for API requests.
+4.  Register the LAN origin and callback URI in Google Cloud OAuth
+    settings.
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `NODE_ENV` | `development` | `production` enforces secure cookies/keys |
-| `HOST` | `0.0.0.0` | API bind address (LAN reachable) |
-| `PORT` | `4000` | API port |
-| `APP_ORIGIN` | `http://localhost:5173` | Fallback web origin; OAuth uses the browser host |
-| `API_PUBLIC_URL` | `http://localhost:4000` | API base URL; its port builds the OAuth callback |
-| `ALLOWED_ORIGINS` | empty | Comma-separated extra browser origins allowed to call the API |
-| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3307` | MySQL |
-| `DB_USER` / `DB_PASSWORD` / `DB_NAME` | `mmails` / — / `mmails` | MySQL credentials |
-| `DB_CONNECTION_LIMIT` | `10` | Pool size |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Required to connect Gmail |
-| `GOOGLE_REDIRECT_URI` | `http://localhost:4000/api/auth/google/callback` | Fallback only; the per-request host-derived callback must be registered in Google Console |
-| `TOKEN_ENCRYPTION_KEY` | — | Base64 32 bytes; **required in production** |
-| `SESSION_COOKIE_NAME` | `mmails_session` | httpOnly session cookie |
-| `SESSION_TTL_DAYS` | `30` | Session lifetime |
-| `SESSION_COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
-| `GMAIL_POLL_INTERVAL_MS` | `30000` | Incremental sync cadence |
-| `GMAIL_POLL_ENABLED` | `true` | Disable background polling locally if desired |
-| `OTP_RECENT_WINDOW_MINUTES` | `5` | Popup window for recent codes |
-| `MAX_ATTACHMENT_BYTES` | `10485760` | Per-file and total attachment cap |
-| `JSON_BODY_LIMIT` | `40mb` | Base64 attachment request cap |
+For example, if your PC IP is `192.168.0.100`:
 
----
+``` text
+Web:      http://192.168.0.100:5173
+API:      http://192.168.0.100:4000
+Callback: http://192.168.0.100:4000/api/auth/google/callback
+```
 
-## How it works
+Allow inbound TCP ports `4000` and `5173` on Windows Defender Firewall
+for **Private networks** only. Do not disable the firewall.
 
-**Authentication and tokens.** The server starts Google's authorization-code flow with a single-use `state` bound to an httpOnly cookie and PKCE S256, exchanges the code server-side, and stores refresh/access tokens AES-256-GCM encrypted (`v1:iv:tag:ciphertext`). The callback is derived from the host the browser actually used (localhost or LAN), and that origin is stored with the state so the post-login redirect returns to the same site. The browser only receives an opaque random session token in an httpOnly, SameSite=Lax cookie; only its SHA-256 hash is stored. Refresh tokens never reach the frontend.
+The project includes a Windows LAN launcher (`Start-MMails-LAN.bat`)
+that can start local services and print available addresses. Use the
+launcher included in your current project checkout.
 
-**Sync.** `POST /api/sync` or the scheduler asks Gmail for messages newer than 30 days, 100 per page and up to 5 pages per run. Threads and messages are upserted by Gmail IDs, so replays are harmless. The `historyId` cursor is persisted only after every page of a run is processed. A 404 from `users.history.list` triggers one controlled full resync. Gmail 429/5xx errors are retried with exponential backoff; quota errors are surfaced as actionable messages. Older mail is loaded on demand with a persisted page token.
+## 📦 Production build
 
-**Classification.** Messages are classified deterministically and the reason/source is stored (`auth_detection`, `manual`, `rule`, `default`). Auth detection wins over everything. Manual corrections are per-message overrides and can be undone. User rules run in order, then defaults. Gmail's `CATEGORY_SOCIAL`, `CATEGORY_PROMOTIONS` and `List-Unsubscribe` signals feed the Updates flag while the primary category stays one of the five Home categories. Moving a thread out of Auth without `acknowledgeSecurity` returns `409` with `details.securityWarning`.
+``` bash
+npm run build
+npm start
+```
 
-**OTP.** Candidate codes are extracted from subject/snippet in memory with issuer and context scoring. Only high-confidence codes inside the recent window produce a dialog; copies are one tap, notifications are deduplicated by message ID, and dismissals are stored without the code. The database has no column for a code value.
+The API listens on port `4000` by default and serves `client/dist` when
+the production client build is present.
 
-**Sending.** The client holds mail for 6 seconds so Undo Send can cancel it. The server builds RFC 5322 MIME (encoded subjects, CRLF-safe headers, sanitized attachment names) and records an idempotency attempt. If a send times out, it searches Gmail Sent for the generated `Message-ID`; a retry happens only when the message is definitively absent.
+For an HTTPS deployment, set `NODE_ENV=production` and
+`SESSION_COOKIE_SECURE=true`; bind the API to `0.0.0.0`; configure the
+production `APP_ORIGIN` and `API_PUBLIC_URL`; register the exact HTTPS
+OAuth redirect URI in Google Cloud; and provide secrets through the
+hosting provider's environment-variable settings. Use a managed
+MySQL-compatible database with backups and TLS.
 
-**Email safety.** Full bodies are fetched on demand and sanitized with `sanitize-html` (no scripts, forms, iframes, objects, event handlers or `javascript:` URLs), wrapped in a restrictive CSP document and rendered in a sandboxed iframe. Remote images are blocked unless the user allows them; link URLs are hardened. Bodies and attachments are not stored in MySQL.
+## ⚙️ Available scripts
 
-## API overview
+  Command               Description
+  --------------------- ----------------------------------------
+  `npm run dev`         Run API and Vite development servers
+  `npm run build`       Type-check and build server and client
+  `npm run typecheck`   TypeScript checks for both workspaces
+  `npm test`            Run the Vitest test suite
+  `npm run migrate`     Apply SQL migrations
+  `npm start`           Start the compiled API
 
-All routes are under `/api`. Authenticated routes require the session cookie; write routes also verify `Origin`.
+## 🔌 API overview
 
-| Area | Routes |
-| --- | --- |
-| Auth | `GET /auth/google/start`, `GET /auth/google/callback`, `GET /auth/status`, `POST /auth/logout`, `POST /auth/reconnect`, `POST /auth/disconnect`, `POST /auth/delete-account` |
-| Session | `GET /me` |
-| Mail | `GET /messages`, `GET /messages/counts`, `GET /messages/:threadId`, `POST /messages/:threadId/{read,archive,star,trash,untrash}`, `GET /messages/:threadId/attachments/:messageId/:attachmentId` |
-| Organisation | `POST /categories/move`, `POST /categories/undo`, `GET /categories/why/:threadId`, `GET|POST /rules`, `PATCH|DELETE /rules/:id`, `POST /rules/reorder`, `POST /rules/test`, `POST /rules/:id/apply` |
-| Sync | `GET /sync/status`, `POST /sync`, `POST /sync/older` |
-| OTP | `GET /otp/recent`, `POST /otp/dismiss` |
-| Compose | `POST /drafts`, `DELETE /drafts/:draftId`, `POST /send` |
-| Feeds | `GET /updates`, `GET /saved`, `POST /saved/:threadId/toggle` |
-| Search | `GET /search` |
-| Settings | `GET /settings`, `PATCH /settings`, `POST /settings/reset` |
-| Health | `GET /health` |
+All API routes are under `/api`.
 
-Errors share one shape: `{ "error": { "code", "message", "details", "retryable" } }`.
+  -----------------------------------------------------------------------
+  Area                                Main endpoints
+  ----------------------------------- -----------------------------------
+  Authentication                      `/auth/google/start`,
+                                      `/auth/google/callback`,
+                                      `/auth/status`, `/auth/logout`,
+                                      `/auth/disconnect`
 
-## Security model
+  Account                             `/me`, `/auth/delete-account`
 
-- Encrypted OAuth tokens at rest; no token material in API responses or logs.
-- httpOnly SameSite=Lax sessions, hashed in the database, with server-side revocation.
-- Single-use OAuth state + PKCE; OAuth errors are redirected, never dumped.
-- Origin verification for state-changing requests and per-account rate limits on sensitive routes.
-- Zod validation on every body/query; parameterised SQL only.
-- Sanitized mail HTML, sandboxed rendering, CSP, blocked remote images, `nosniff` attachment downloads, type/size validation and safe filenames.
-- Log redaction for codes, bearer tokens and JWTs; request logging records paths, not bodies.
-- Disconnect revokes the Google grant and deletes stored mail metadata. Account deletion cascades.
+  Messages                            `/messages`, `/messages/counts`,
+                                      `/messages/:threadId`
 
-## Verification performed
+  Organisation                        `/categories/move`,
+                                      `/categories/undo`,
+                                      `/categories/why/:threadId`,
+                                      `/rules`
 
-On 2026-12-12, against a real MySQL 8.4 instance:
+  Sync                                `/sync/status`, `/sync`,
+                                      `/sync/older`
 
-- `npm run typecheck` — server and client pass.
-- `npm run build` — server compiles; client production build succeeds.
-- `npm test` — **32/32** Vitest tests pass: OTP detection edge cases (7), classification priority/defaults (12), MIME builder, sanitizer/CSP, token encryption/tampering, session hashing and log redaction (13).
-- `npm run migrate` — migration applied; 14 application tables plus `schema_migrations` verified.
-- Authenticated HTTP smoke suite — **31/31 checks passed**: public health, anonymous rejection, session bootstrap, category listing/counts, OTP surfacing and dismissal suppression, security warning → acknowledged move → why-here → undo, reader with safe credential error, Updates, saved threads, settings patch/reset, rules CRUD/testing, search validation and `needs_reauth`, safe sync failure.
-- Log inspection after those requests: zero occurrences of the test code, bearer tokens, JWTs or email body text.
-- Additional negative checks: empty recipients and executable attachments rejected; cross-origin write rejected with `403`.
-- OAuth start returns **302 to Google** without a session (direct API, localhost proxy and simulated LAN host), with a state cookie and PKCE S256.
-- Callback with a fabricated code redirects to `login?error=oauth_failed`; reusing the single-use state redirects to `state_expired`.
-- Session persistence through the Vite proxy returned 200 for `/api/me` on localhost and the LAN IP; disconnect returned 200, invalidated the session and deleted mail metadata; account deletion required `DELETE` and cascaded.
-- UI screenshots at 1440x900 and a true 390x844 mobile viewport showed no horizontal overflow on the cleaned login and Home screens.
+  OTP                                 `/otp/recent`, `/otp/dismiss`
 
-**Not verified in this environment:** completing Google consent for a real account, live Gmail fetch/history sync, live send/undo-timeout recovery, and attachment upload to Gmail. The OAuth client is configured through environment variables, but no real account consented here. These paths are implemented and unit-tested where possible; they must be exercised by the owner with a test Google account. LAN Google sign-in additionally requires the LAN callback URI to be registered in Google Cloud.
+  Compose                             `/drafts`, `/send`
 
-## Known limitations
+  Feeds                               `/updates`, `/saved`
 
-- Google verification and CASA are external prerequisites for public launch with restricted Gmail scopes.
-- One Gmail account per Mmails user (MVP scope).
-- Drafts autosave to Gmail and are discarded after sending; there is no separate drafts browser in the UI.
-- Android/Capacitor + FCM push is a documented future step, not part of this build.
-- OTP detection is heuristic by design: uncertain codes remain readable in Auth but do not trigger popups.
-- The web app is a single-page client; live updates use polling (30 s sync + OTP polling), not push.
+  Search                              `/search`
 
-## Data and privacy
+  Settings                            `/settings`
 
-Mmails stores account metadata, minimal message metadata (sender, recipients, subject, snippet, date, labels, category, attachment names), settings, rules, corrections, encrypted OAuth tokens, sessions and send idempotency records. It does **not** store full bodies, attachment contents or verification codes. Disconnecting deletes stored mail metadata and revokes the Google grant.
+  Health                              `/health`
+  -----------------------------------------------------------------------
 
-## Credits
+Authenticated routes require the session cookie. State-changing routes
+also validate the request origin. API errors use a consistent response
+shape:
 
-Mmails is a product of **Eagox Studio**, created by **Md Al Shahriar Sowan**. Brand assets are the supplied originals in `assets/`.
+``` json
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Human-readable message",
+    "details": {},
+    "retryable": false
+  }
+}
+```
+
+## 🔐 Security and privacy
+
+-   OAuth access and refresh tokens are encrypted at rest using
+    AES-256-GCM.
+-   The browser receives an opaque, `httpOnly`, `SameSite=Lax` session
+    cookie; the database stores only its hash.
+-   OAuth uses single-use state validation and PKCE S256.
+-   Refresh tokens are never sent to the frontend.
+-   State-changing requests validate their origin.
+-   Request bodies and query parameters are validated; SQL queries are
+    parameterised.
+-   Email HTML is sanitised and sandboxed. Remote images are blocked by
+    default.
+-   Attachment names and sizes are validated.
+-   Logs redact codes and credential-like values; request logging avoids
+    email bodies.
+-   Disconnecting revokes the Google grant and removes stored mail
+    metadata.
+
+### What Mmails stores
+
+Mmails stores account information, minimal message metadata, settings,
+rules, corrections, encrypted OAuth tokens, session hashes, and
+send-idempotency records.
+
+Mmails does **not** store full email bodies, attachment contents, or
+verification-code values in its database.
+
+## ✅ Verification
+
+Verification recorded on **12 December 2026**, against a real MySQL 8.4
+instance:
+
+  -----------------------------------------------------------------------
+  Check                               Result
+  ----------------------------------- -----------------------------------
+  TypeScript checks                   Passed
+
+  Production build                    Passed
+
+  Vitest suite                        **32/32 passed**
+
+  SQL migrations                      Applied; 14 application tables plus
+                                      migration tracking table verified
+
+  Authenticated API smoke suite       **31/31 passed**
+
+  Security negative checks            Cross-origin write rejected;
+                                      invalid recipients and executable
+                                      attachments rejected
+
+  Log inspection                      No test OTP, bearer token, JWT, or
+                                      email-body text found
+
+  Localhost and simulated LAN session Passed
+  checks                              
+  -----------------------------------------------------------------------
+
+### Not yet verified end-to-end
+
+The following require the owner to complete Google consent and test with
+a real Gmail account:
+
+-   Live Gmail message fetch and History API sync.
+-   Live email sending and timeout recovery.
+-   Gmail attachment upload.
+-   Full real-account OAuth consent flow.
+
+These paths are implemented, but they are **not represented as
+live-tested** by the verification results above.
+
+## ⚠️ Current scope and limitations
+
+-   MVP supports one Gmail account per Mmails user.
+-   Public release requires Google's applicable verification for
+    restricted Gmail scopes.
+-   Drafts autosave to Gmail; there is no separate drafts browser in the
+    current UI.
+-   OTP detection is heuristic. Low-confidence matches do not trigger
+    popups.
+-   Live updates use polling rather than push notifications.
+-   Native Android/Capacitor support and Firebase Cloud Messaging push
+    notifications are future work, not part of this build.
+
+## 🗺️ Roadmap
+
+-   [ ] Complete real-account Gmail OAuth and end-to-end testing.
+-   [ ] Validate production deployment and managed database operations.
+-   [ ] Add native Android packaging.
+-   [ ] Add push notifications with Firebase Cloud Messaging.
+-   [ ] Evaluate multi-account support.
+-   [ ] Prepare Google OAuth verification for public availability.
+
+------------------------------------------------------------------------
+
+::: {align="center"}
+**Mmails** is a product of **[Eagox
+Studio](https://eagoxstudio.vercel.app/)**.
+
+Created by **Md. Al Shahriar Sowan**.
+
+*Your emails. One place. Less hassle.*
+:::
 #   M m a i l s  
  
