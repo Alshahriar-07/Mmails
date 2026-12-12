@@ -27,3 +27,5 @@
 - Confirmed `@types/cookie-parser`, `@types/cors`, `@types/express`, `@types/pg`, and `@types/sanitize-html` are declared in server devDependencies; `dotenv` is a server runtime dependency and its redundant devDependency entry was removed.
 - Ran `npm install --include=dev` from the repository root and verified the server manifest matches the package-lock workspace entry. Server Node16 and client ESNext/Bundler settings remain unchanged.
 - Verification after dependency/build configuration changes: `npm run typecheck` passed, `npm run build` passed, and `npm test` passed (43/43 backend tests).
+- Investigated the subsequent Express TS7016 report: `@types/express` was already declared in the server workspace devDependencies and package-lock, compatible with Express 4 (`express` 4.22.3 / `@types/express` 4.17.25 installed).
+- Ran `npm install` from the repository root; the workspace lockfile was already up to date. Verified `npm run typecheck` and `npm run build` pass with all server Express imports resolving. No declaration shim or strictness workaround was needed.
