@@ -17,4 +17,9 @@
 - Verified 40/40 backend tests, server/client typechecks, server/client builds, and 0 production dependency vulnerabilities.
 - Applied PostgreSQL migrations twice to a temporary local PostgreSQL 17 container; the repeat run was up-to-date.
 - Verified local `/api/health` returned `database: "ok"` against PostgreSQL.
-- Did not deploy, push, or modify any live cloud service.
+- Final PostgreSQL verification applied migrations 001-003, reran as up-to-date, and returned `database: "ok"` from `/api/health`.
+- Final review fixed Gmail send retry ambiguity, account-scoped send idempotency, and poller shutdown waiting.
+- Final verification: 43/43 backend tests, server/client typechecks, server/client builds, and 0 production dependency vulnerabilities.
+- Fixed the Render TypeScript TS5108 failure: backend resolution now uses `module: "Node16"` with `moduleResolution: "Node16"` to retain CommonJS semantics; frontend remains on Vite's `ESNext`/`Bundler` settings.
+- Verified `npm run typecheck`, `npm run build`, and `npm test` after the TypeScript config change; all passed (43 backend tests). Confirmed emitted backend JavaScript still uses CommonJS `require`.
+- Did not deploy or modify any live cloud service.
