@@ -1,0 +1,10 @@
+C:\Users\alsha\OneDrive\Documents\MMAIL\android\rust-core\target\debug\build\getrandom/f34b13c34f085ae6\out\getrandom-f34b13c34f085ae6.d: C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\lib.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\backends.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\error.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\util.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\../README.md C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\backends\windows.rs
+
+C:\Users\alsha\OneDrive\Documents\MMAIL\android\rust-core\target\debug\build\getrandom/f34b13c34f085ae6\out\libgetrandom-f34b13c34f085ae6.rmeta: C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\lib.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\backends.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\error.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\util.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\../README.md C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\backends\windows.rs
+
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\lib.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\backends.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\error.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\util.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\../README.md:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\getrandom-0.4.4\src\backends\windows.rs:

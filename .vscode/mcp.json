@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "Neon": {
+      "type": "http",
+      "url": "https://mcp.neon.tech/mcp?readonly=true&category=branches&category=querying&category=schema&projectId=holy-glade-43882228&secrets=none"
+    }
+  }
+}

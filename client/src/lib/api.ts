@@ -1,3 +1,5 @@
+import { apiBaseUrl, apiUrl, localApiHeaders } from '../data/platform';
+
 export type Category = 'inbox' | 'auth' | 'channels' | 'github' | 'others';
 export type UpdateKind = 'social' | 'promotions' | 'newsletters';
 export type CategorySource = 'default' | 'rule' | 'manual' | 'auth_detection';
@@ -242,10 +244,12 @@ export class ApiRequestError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    const localHeaders = await localApiHeaders();
+    response = await fetch(`${apiBaseUrl()}${path}`, {
       credentials: 'include',
       headers: {
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...localHeaders,
         ...(init.headers ?? {}),
       },
       ...init,
@@ -340,7 +344,7 @@ export const api = {
     trash: (threadId: string) => request<{ ok: boolean }>(`/messages/${threadId}/trash`, { method: 'POST' }),
     untrash: (threadId: string) => request<{ ok: boolean }>(`/messages/${threadId}/untrash`, { method: 'POST' }),
     attachmentUrl: (threadId: string, gmailMessageId: string, attachmentId: string) =>
-      `/api/messages/${threadId}/attachments/${gmailMessageId}/${attachmentId}`,
+      apiUrl(`/messages/${threadId}/attachments/${gmailMessageId}/${attachmentId}`),
   },
 
   categories: {

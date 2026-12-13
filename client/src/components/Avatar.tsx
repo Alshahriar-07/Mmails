@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { initials } from '../lib/format';
-import {
-  emailDomain,
-  registrableDomain,
-  rememberLogoResult,
-  senderLogoUrl,
-} from '../lib/sender-logos';
+import { brandIconSrc, resolveSenderBrand } from '../lib/icons';
 
 const SIZES = {
   xs: 28,
@@ -51,55 +46,38 @@ export function Avatar({
 }) {
   const label = initials(name, email);
   const pixels = SIZES[size];
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [iconFailed, setIconFailed] = useState(false);
+
+  // Local bunded icon library: resolved from the sender domain, offline.
+  const brand = useMemo(() => (src ? null : resolveSenderBrand(email)), [email, src]);
 
   useEffect(() => {
-    setFailedUrl(null);
-    setLogoUrl(senderLogoUrl(email));
+    setIconFailed(false);
   }, [email]);
 
-  // Re-read the opt-in preference when it changes in Settings.
-  useEffect(() => {
-    const onChange = () => setLogoUrl(senderLogoUrl(email));
-    window.addEventListener('mmails:sender-logos', onChange);
-    return () => window.removeEventListener('mmails:sender-logos', onChange);
-  }, [email]);
-
-  const showLogo = Boolean(logoUrl && failedUrl !== logoUrl && !src);
-  const domain = useMemo(() => {
-    const value = emailDomain(email);
-    return value ? registrableDomain(value) : null;
-  }, [email]);
-
+  const showBrand = Boolean(brand && !iconFailed && !src);
   const background =
-    tone === 'brand'
-      ? TONES[0]
-      : tone === 'neutral'
-        ? undefined
-        : toneFor(domain ?? email ?? name);
+    tone === 'brand' ? TONES[0] : tone === 'neutral' ? undefined : toneFor(email ?? name);
 
   return (
     <span
-      className={`avatar ${className}`}
+      className={`avatar ${showBrand ? 'avatar-brand' : ''} ${className}`}
       style={{ width: pixels, height: pixels, fontSize: Math.max(10, Math.round(pixels * 0.32)) }}
       aria-hidden
-      title={domain ?? undefined}
+      title={brand?.title}
     >
       {src ? (
         <img src={src} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-      ) : showLogo ? (
+      ) : showBrand && brand ? (
         <img
-          src={logoUrl!}
+          src={brandIconSrc(brand)}
           alt=""
-          className="h-full w-full object-cover"
-          referrerPolicy="no-referrer"
+          className="h-full w-full object-contain"
           loading="lazy"
-          onLoad={() => rememberLogoResult(email, true)}
-          onError={() => {
-            rememberLogoResult(email, false);
-            setFailedUrl(logoUrl);
-          }}
+          decoding="async"
+          width={pixels}
+          height={pixels}
+          onError={() => setIconFailed(true)}
         />
       ) : (
         <span

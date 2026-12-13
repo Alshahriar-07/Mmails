@@ -1,0 +1,10 @@
+C:\Users\alsha\OneDrive\Documents\MMAIL\android\rust-core\target\debug\build\ahash/c20e541765fcffbf\out\ahash-c20e541765fcffbf.d: C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\lib.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\convert.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\fallback_hash.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\operations.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\random_state.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\specialize.rs
+
+C:\Users\alsha\OneDrive\Documents\MMAIL\android\rust-core\target\debug\build\ahash/c20e541765fcffbf\out\libahash-c20e541765fcffbf.rmeta: C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\lib.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\convert.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\fallback_hash.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\operations.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\random_state.rs C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\specialize.rs
+
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\lib.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\convert.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\fallback_hash.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\operations.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\random_state.rs:
+C:\Users\alsha\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ahash-0.8.17\src\specialize.rs:

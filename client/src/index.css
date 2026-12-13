@@ -681,6 +681,29 @@ html[data-refraction='on'] .glass-refract-nav {
   object-fit: cover;
 }
 
+/*
+ * Bundled brand marks are a single dark path. They sit on a light glass tile so
+ * one local asset reads correctly in both themes, and the highlight edge keeps
+ * the tile in the same material family as the rest of the interface.
+ */
+.avatar-brand {
+  padding: 18%;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98), rgba(236, 244, 243, 0.9));
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    0 2px 6px rgba(8, 30, 40, 0.12);
+}
+
+.avatar-brand img {
+  object-fit: contain;
+}
+
+[data-theme='dark'] .avatar-brand {
+  background: linear-gradient(160deg, rgba(240, 248, 247, 0.95), rgba(213, 229, 226, 0.86));
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
 .bubble {
   width: fit-content;
   max-width: min(84%, 560px);

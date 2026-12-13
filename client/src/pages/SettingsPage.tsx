@@ -24,11 +24,10 @@ import {
 } from '../lib/api';
 import { CATEGORY_META, CATEGORY_ORDER } from '../lib/categories';
 import { relativeTime } from '../lib/format';
-import {
-  clearSenderLogoCache,
-  getSenderLogoPreference,
-  setSenderLogoPreference,
-} from '../lib/sender-logos';
+import { ICON_LIBRARY_SIZE } from '../lib/icons';
+import { clearLocalMailCache } from '../data/mail-repository';
+import { exportLocalData, importLocalData, storageStatus } from '../data/local-store';
+import type { StorageStatus } from '../data/contracts';
 import { useAuth } from '../context/AuthContext';
 import { useMail } from '../context/MailContext';
 import { useToast } from '../context/ToastContext';
@@ -47,14 +46,20 @@ export function SettingsPage() {
   const [resetOpen, setResetOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [logosEnabled, setLogosEnabled] = useState(getSenderLogoPreference);
-  const [logoConsentOpen, setLogoConsentOpen] = useState(false);
+  const [storage, setStorage] = useState<StorageStatus | null>(null);
+  const [localBusy, setLocalBusy] = useState<string | null>(null);
+  const accountId = me?.account?.id ?? null;
+
+  const refreshStorage = () => {
+    void storageStatus(accountId)
+      .then(setStorage)
+      .catch(() => setStorage(null));
+  };
 
   useEffect(() => {
-    const onChange = () => setLogosEnabled(getSenderLogoPreference());
-    window.addEventListener('mmails:sender-logos', onChange);
-    return () => window.removeEventListener('mmails:sender-logos', onChange);
-  }, []);
+    refreshStorage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId]);
 
   if (!me) return null;
   const settings = me.settings;
@@ -167,17 +172,55 @@ export function SettingsPage() {
     }
   };
 
-  const enableLogos = () => {
-    setSenderLogoPreference(true);
-    setLogosEnabled(true);
-    setLogoConsentOpen(false);
-    toast({ title: 'Sender logos on', description: 'Only company domains are looked up, and only once per domain.', tone: 'success' });
+  const clearSavedMail = async () => {
+    if (!accountId) return;
+    setLocalBusy('clear-mail');
+    try {
+      await clearLocalMailCache(accountId);
+      refreshStorage();
+      toast({ title: 'Saved mail cleared', description: 'Gmail still holds every message.', tone: 'success' });
+    } catch (caught) {
+      toast({ title: 'Could not clear saved mail', description: caught instanceof Error ? caught.message : undefined, tone: 'error' });
+    } finally {
+      setLocalBusy(null);
+    }
   };
 
-  const disableLogos = () => {
-    setSenderLogoPreference(false);
-    setLogosEnabled(false);
-    toast({ title: 'Sender logos off', description: 'Letter avatars are used for every sender.', tone: 'info' });
+  const backupLocalData = async () => {
+    setLocalBusy('backup');
+    try {
+      const data = await exportLocalData(accountId);
+      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `mmails-local-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast({ title: 'Backup saved', description: 'It contains cached mail and queued changes.', tone: 'success' });
+    } catch (caught) {
+      toast({ title: 'Backup failed', description: caught instanceof Error ? caught.message : undefined, tone: 'error' });
+    } finally {
+      setLocalBusy(null);
+    }
+  };
+
+  const restoreLocalData = async (file: File | null) => {
+    if (!file) return;
+    setLocalBusy('restore');
+    try {
+      const result = await importLocalData(JSON.parse(await file.text()));
+      refreshStorage();
+      toast({
+        title: 'Backup restored',
+        description: `${result.threads} cached list${result.threads === 1 ? '' : 's'} and ${result.outbox} queued change${result.outbox === 1 ? '' : 's'}.`,
+        tone: 'success',
+      });
+    } catch (caught) {
+      toast({ title: 'Restore failed', description: caught instanceof Error ? caught.message : undefined, tone: 'error' });
+    } finally {
+      setLocalBusy(null);
+    }
   };
 
   return (
@@ -467,37 +510,64 @@ export function SettingsPage() {
               />
             </SettingRow>
 
-            <Switch
-              checked={logosEnabled}
-              onChange={(value) => {
-                if (value) setLogoConsentOpen(true);
-                else disableLogos();
-              }}
-              label="Company logos for senders"
-              description="Off by default. Sends only the sender’s domain to DuckDuckGo; free-mail providers and addresses are never sent."
-            />
-            {logosEnabled ? (
-              <SettingRow title="Logo cache" description="Icons are cached in this browser for 30 days.">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    clearSenderLogoCache();
-                    toast({ title: 'Sender logo cache cleared', tone: 'success' });
-                  }}
-                  icon={<Trash2 size={14} />}
-                >
-                  Clear
-                </Button>
-              </SettingRow>
-            ) : null}
+            <div className="flex items-start gap-2 py-2.5">
+              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-accent-soft text-accent">
+                <Lock size={14} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink">Company icons are bundled</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink2">
+                  {ICON_LIBRARY_SIZE} brand marks ship inside the app. Sender domains are matched on this device and
+                  no icon request leaves it. Unknown senders get initials.
+                </p>
+              </div>
+            </div>
 
-            <SettingRow title="Local cache" description="Recent searches and compose hand-offs stored in this browser.">
+            <SettingRow
+              title="Saved mail on this device"
+              description={
+                storage
+                  ? `${storage.threadPages} cached list${storage.threadPages === 1 ? '' : 's'}, ${storage.threadDetails} opened conversation${storage.threadDetails === 1 ? '' : 's'}, ${storage.outbox} queued change${storage.outbox === 1 ? '' : 's'}.`
+                  : 'Local storage is unavailable in this browser.'
+              }
+            >
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void clearSavedMail()}
+                loading={localBusy === 'clear-mail'}
+                icon={<Trash2 size={14} />}
+              >
+                Clear
+              </Button>
+            </SettingRow>
+
+            <SettingRow title="Local backup" description="Export cached mail and queued changes, or restore a backup.">
+              <div className="flex flex-wrap gap-1.5">
+                <Button variant="secondary" size="sm" onClick={() => void backupLocalData()} loading={localBusy === 'backup'}>
+                  Export
+                </Button>
+                <label className="inline-flex min-h-9 cursor-pointer items-center rounded-[12px] px-3 text-[0.8125rem] font-medium text-ink2 hover:bg-accent-soft hover:text-ink">
+                  Restore
+                  <input
+                    type="file"
+                    accept="application/json"
+                    className="sr-only"
+                    onChange={(event) => {
+                      void restoreLocalData(event.target.files?.[0] ?? null);
+                      event.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+            </SettingRow>
+
+            <SettingRow title="Local preferences" description="Recent searches and compose hand-offs stored in this browser.">
               <Button variant="secondary" size="sm" onClick={clearLocalCache} icon={<Trash2 size={14} />}>
                 Clear
               </Button>
             </SettingRow>
-            <SettingRow title="What is stored" description="Metadata and settings only. No bodies, attachments or codes.">
+            <SettingRow title="What is stored" description="Cached mail, settings and queued changes. No verification codes.">
               <Button variant="ghost" size="sm" onClick={() => setLegalOpen(true)}>
                 Read details
               </Button>
@@ -566,34 +636,6 @@ export function SettingsPage() {
       </div>
 
       <Modal
-        open={logoConsentOpen}
-        onClose={() => setLogoConsentOpen(false)}
-        title="Turn on sender logos?"
-        description="This is optional and off by default."
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setLogoConsentOpen(false)}>
-              Keep letter avatars
-            </Button>
-            <Button onClick={enableLogos}>Turn on logos</Button>
-          </>
-        }
-      >
-        <ul className="space-y-2 text-[0.8125rem] leading-relaxed text-ink2">
-          <li>
-            Mmails will send the sender&rsquo;s <span className="font-medium text-ink">registrable domain</span> (for
-            example, <code className="rounded bg-panel-soft px-1">github.com</code>) to DuckDuckGo&rsquo;s icon
-            service to fetch a logo.
-          </li>
-          <li>
-            Your email address, the rest of the address, subjects and message text are never sent. Free-mail domains
-            such as Gmail, Outlook, Yahoo and iCloud are never looked up.
-          </li>
-          <li>Icons are cached in this browser for 30 days. You can turn this off and clear the cache at any time.</li>
-        </ul>
-      </Modal>
-
-      <Modal
         open={resetOpen}
         onClose={() => setResetOpen(false)}
         title="Reset settings?"
@@ -625,18 +667,22 @@ export function SettingsPage() {
         <div className="space-y-3 text-[0.8125rem] leading-relaxed text-ink2">
           <p>
             Mmails is a product of {me.meta.publisher}, created by {me.meta.creator}. It connects to Gmail with
-            your permission and stores only the metadata it needs to present conversations, categories, rules and
+            your permission and stores only the data it needs to present conversations, categories, rules and
             settings.
           </p>
           <p>
-            Message bodies, attachments and verification codes are not stored. OAuth tokens are encrypted at rest
-            and never exposed to the browser. Disconnecting revokes the Google grant and deletes stored mail
-            metadata.
+            On the web, conversations you open and the lists you browse are cached in this browser&rsquo;s
+            IndexedDB so they stay readable offline. Queued changes stay there until Gmail confirms them.
+            Verification codes are never stored. OAuth tokens are encrypted at rest on the server and never exposed
+            to the browser.
           </p>
           <p>
-            Sender logos are optional and off by default. When enabled, only a registrable domain is sent to
-            DuckDuckGo to fetch an icon, and the result is cached locally. Turning the feature off removes access
-            to that lookup and you can clear the cache.
+            Company icons are part of the app. Matching happens locally against a bundled list of trusted sender
+            domains; no domain, address or message is sent anywhere to fetch an icon.
+          </p>
+          <p>
+            Clearing browser data removes the local cache. Gmail keeps every message; a cleared cache rebuilds on
+            the next sync.
           </p>
           <p>
             Mmails is provided as-is for personal use during this beta. Google verification and a security

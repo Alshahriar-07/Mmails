@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "app.mmails.app-debug-26:/xml_data_extraction_rules.xml.flat",
+        "source": "app.mmails.app-main-28:/xml/data_extraction_rules.xml"
+    },
+    {
+        "merged": "app.mmails.app-debug-26:/drawable_splash_background.xml.flat",
+        "source": "app.mmails.app-main-28:/drawable/splash_background.xml"
+    },
+    {
+        "merged": "app.mmails.app-debug-26:/xml_network_security_config.xml.flat",
+        "source": "app.mmails.app-main-28:/xml/network_security_config.xml"
+    },
+    {
+        "merged": "app.mmails.app-debug-26:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "app.mmails.app-main-28:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "app.mmails.app-debug-26:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "app.mmails.app-main-28:/mipmap-anydpi-v26/ic_launcher.xml"
+    }
+]

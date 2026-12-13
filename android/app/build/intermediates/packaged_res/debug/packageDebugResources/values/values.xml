@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#FF6E8BFF</color>
+    <color name="glass_edge">#33FFFFFF</color>
+    <color name="ink">#FF07080C</color>
+    <color name="paper">#FFFFFFFF</color>
+    <string name="app_name">MMails</string>
+    <string name="startup_body">Preparing the encrypted local store and the local server.</string>
+    <string name="startup_failed_title">MMails could not start</string>
+    <string name="startup_quit">Close</string>
+    <string name="startup_retry">Try again</string>
+    <string name="startup_title">Starting MMails</string>
+    <style name="Theme.Mmails" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <style name="Theme.Mmails.Splash" parent="Theme.Mmails">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
+</resources>

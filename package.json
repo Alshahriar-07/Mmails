@@ -13,7 +13,9 @@
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @mmails/server\" \"npm run dev -w @mmails/web\"",
     "build": "npm run build -w @mmails/server && npm run build -w @mmails/web",
     "typecheck": "npm run typecheck -w @mmails/server && npm run typecheck -w @mmails/web",
-    "test": "npm run test -w @mmails/server",
+    "test": "npm run test -w @mmails/server && npm run test -w @mmails/web",
+    "icons:build": "node scripts/icons/build-icon-library.mjs",
+    "icons:verify": "node scripts/icons/validate-icon-library.mjs",
     "migrate": "npm run migrate -w @mmails/server",
     "start": "npm run start -w @mmails/server"
   },

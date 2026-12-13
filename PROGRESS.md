@@ -36,3 +36,14 @@
 - Added fail-fast PostgreSQL URI/placeholder validation before startup reaches migrations, reject disabled PostgreSQL TLS in production, and set a 10-second connection timeout for startup migrations.
 - Documented the exact Supabase Session Pooler URI format and Render database variables. Verified the server pool against a disposable local PostgreSQL 17 container; this is not Supabase verification.
 - Current verification: `npm test` passed (46/46), `npm run typecheck` passed for both workspaces, and `npm run build` passed for both workspaces. No Render or Supabase connection was attempted and no live service was changed.
+
+## 2026-12-13
+
+- Audited the repository and recorded the pre-change state in `docs/engineering/BASELINE_AUDIT.md`.
+- Generated a bundled brand icon library: 557 unique SVGs in 18 categories, 291 brands with 384 trusted sender domains, from simple-icons 16.41.0 (CC0-1.0). Inventory verified independently with 0 duplicates, 0 missing and 0 broken files.
+- Added a strict local sender-domain resolver (label-boundary matching, free-mail exclusion, initials fallback) and replaced the DuckDuckGo icon lookup; removed `client/src/lib/sender-logos.ts`.
+- Added versioned local contracts, an IndexedDB store with upgrades and corruption recovery, an account-scoped repository, an offline outbox with ordered replay, and local-first drafts and send queueing.
+- Wired the repository into the list, reader, compose flow, app shell and settings; added offline, saved-copy and pending-change states.
+- Added the Android Rust backend source (Axum, SQLCipher via rusqlite, JNI, loopback guard) and the Kotlin WebView shell with Keystore-wrapped database key and HttpOnly local token. None of it was compiled: no Rust toolchain or Android SDK is installed here.
+- Added client unit tests for icon resolution and contract validation (18 tests).
+- Verification: client typecheck passed, client build passed, client tests 18/18, server tests 46/46, icon inventory passed. Rust, Android, browser offline flow and live Gmail remain unverified.

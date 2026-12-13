@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiRequestError, type ReaderMessage, type ThreadDetail } from '../lib/api';
+import { getThread, setMailboxFlag } from '../data/mail-repository';
 import { CATEGORY_META } from '../lib/categories';
 import { seedCompose, quoteText } from '../lib/compose-seed';
 import { displayName, formatBytes, fullDateTime, snippet } from '../lib/format';
@@ -66,7 +67,7 @@ function isVideo(mime: string): boolean {
 
 export function Reader({ threadId, onClose }: { threadId: string; onClose?: () => void }) {
   const { me } = useAuth();
-  const { refreshCounts } = useMail();
+  const { refreshCounts, refreshPending } = useMail();
   const location = useLocation();
   const listReturn = (location.state as { from?: string } | null)?.from;
   const { toast } = useToast();
@@ -85,9 +86,11 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [fromCache, setFromCache] = useState(false);
   const markedRead = useRef<string | null>(null);
 
   const settings = me?.settings;
+  const accountId = me?.account?.id ?? null;
   const myEmail = me?.account?.email ?? me?.user.email ?? '';
 
   const load = useCallback(
@@ -95,12 +98,15 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
       if (!options.silent) setLoading(true);
       setError(null);
       try {
-        const response = await api.messages.get(threadId, allowImages);
+        if (!accountId) throw new Error('No connected account.');
+        const result = await getThread(accountId, threadId, allowImages);
+        const response = result.detail;
         setDetail(response);
+        setFromCache(result.source === 'cache');
 
         if (response.thread.unreadCount > 0 && markedRead.current !== threadId) {
           markedRead.current = threadId;
-          await api.messages.read(threadId, false).catch(() => undefined);
+          await setMailboxFlag(accountId, 'read', threadId, false).catch(() => undefined);
           setDetail((current) =>
             current
               ? {
@@ -118,7 +124,7 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
         setLoading(false);
       }
     },
-    [threadId, allowImages, refreshCounts],
+    [accountId, threadId, allowImages, refreshCounts],
   );
 
   useEffect(() => {
@@ -176,6 +182,15 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
   const latest = detail?.messages[detail.messages.length - 1] ?? null;
   const categoryMeta = detail ? CATEGORY_META[detail.thread.category] : null;
   const canShowImages = settings?.remoteImages === 'ask' || settings?.remoteImages === 'allow';
+
+  const queueFlag = useCallback(
+    async (op: 'read' | 'star' | 'archive' | 'trash' | 'untrash', targetId: string, value: boolean) => {
+      if (!accountId) return;
+      const result = await setMailboxFlag(accountId, op, targetId, value);
+      if (result.queued) void refreshPending();
+    },
+    [accountId, refreshPending],
+  );
 
   const startReply = (mode: 'reply' | 'replyAll' | 'forward') => {
     if (!detail || !latest) return;
@@ -294,7 +309,7 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
         onSelect: () =>
           void runAction(
             'read',
-            () => api.messages.read(thread.id, thread.unreadCount === 0),
+            () => queueFlag('read', thread.id, thread.unreadCount === 0),
             thread.unreadCount > 0 ? 'Marked as read' : 'Marked as unread',
           ),
       },
@@ -304,7 +319,7 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
         onSelect: () =>
           void runAction(
             'star',
-            () => api.messages.star(thread.id, !thread.isStarred),
+            () => queueFlag('star', thread.id, !thread.isStarred),
             thread.isStarred ? 'Star removed' : 'Conversation starred',
           ),
       },
@@ -324,9 +339,9 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
         onSelect: () =>
           void runAction(
             'archive',
-            () => api.messages.archive(thread.id, !thread.isArchived),
+            () => queueFlag('archive', thread.id, !thread.isArchived),
             thread.isArchived ? 'Moved to inbox' : 'Conversation archived',
-            { label: 'Undo', run: () => api.messages.archive(thread.id, thread.isArchived) },
+            { label: 'Undo', run: () => queueFlag('archive', thread.id, thread.isArchived) },
           ),
       },
       {
@@ -426,6 +441,11 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
       <div className="page-scroll page-scroll-chat">
         <div className="mx-auto flex min-h-full w-full max-w-reader flex-col justify-end px-3 pb-2">
           <div className="py-2 text-center text-[0.6875rem] text-ink2">{lastDay}</div>
+          {fromCache ? (
+            <p className="pb-1 text-center text-[0.625rem] text-ink2" role="status">
+              Saved copy on this device. New replies appear after the next sync.
+            </p>
+          ) : null}
 
           <ol className="space-y-2">
             {detail.truncated ? (
@@ -529,9 +549,9 @@ export function Reader({ threadId, onClose }: { threadId: string; onClose?: () =
               variant="danger"
               onClick={() => {
                 setTrashOpen(false);
-                void runAction('trash', () => api.messages.trash(detail.thread.id), 'Moved to trash', {
+                void runAction('trash', () => queueFlag('trash', detail.thread.id, true), 'Moved to trash', {
                   label: 'Undo',
-                  run: () => api.messages.untrash(detail.thread.id),
+                  run: () => queueFlag('untrash', detail.thread.id, true),
                 });
                 goBack();
               }}

@@ -14,9 +14,7 @@ export function gmailPollerLockKey(): string {
 }
 
 export async function waitForActivePolls(active: Set<Promise<void>> = activePolls): Promise<void> {
-  while (active.size > 0) {
-    await Promise.allSettled([...active]);
-  }
+  await Promise.allSettled([...active]);
 }
 
 function runPollOnce(): void {

@@ -10,6 +10,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiRequestError, type ComposeAttachment, type ComposePayload } from '../lib/api';
+import { queueSend, saveDraft } from '../data/mail-repository';
+import { isOnline } from '../data/platform';
 import { takeComposeSeed } from '../lib/compose-seed';
 import { formatBytes, isValidEmail, parseRecipients } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
@@ -69,6 +71,7 @@ export function ComposePage() {
 
   const maxAttachment = me?.meta.maxAttachmentBytes ?? 10 * 1024 * 1024;
   const account = me?.account;
+  const accountId = account?.id ?? null;
   const modeLabel =
     seed?.mode === 'reply' ? 'Reply' : seed?.mode === 'replyAll' ? 'Reply all' : seed?.mode === 'forward' ? 'Forward' : 'New message';
 
@@ -99,11 +102,14 @@ export function ComposePage() {
     setSaveState('idle');
     const timer = window.setTimeout(() => {
       setSaveState('saving');
-      api.drafts
-        .save({ ...buildPayload(), draftId })
-        .then((result) => {
-          setDraftId(result.draftId);
-          setLastSavedAt(result.savedAt);
+      if (!accountId) {
+        setSaveState('error');
+        return;
+      }
+      saveDraft(accountId, buildPayload(), draftId)
+        .then(({ draft }) => {
+          setDraftId(draft.id);
+          setLastSavedAt(draft.savedAt);
           setSaveState('saved');
         })
         .catch(() => setSaveState('error'));
@@ -113,7 +119,7 @@ export function ComposePage() {
   }, [to, cc, bcc, subject, body, attachments, draftId, dirty, sent, invalidRecipients.length]);
 
   const performSend = useCallback(async () => {
-    if (!account) return;
+    if (!account || !accountId) return;
     setSending(true);
     setSendError(null);
     const payload = buildPayload();
@@ -124,12 +130,51 @@ export function ComposePage() {
         : crypto.randomUUID();
     attempt.current = { signature, key };
 
+    // Offline: keep the draft on this device and queue exactly one send with a
+    // stable idempotency key, so a reconnect cannot duplicate the message.
+    if (!isOnline()) {
+      try {
+        const saved = await saveDraft(accountId, payload, draftId);
+        setDraftId(saved.draft.id);
+        await queueSend(accountId, payload, key, saved.draft.serverDraftId);
+        setSent(true);
+        toast({
+          title: 'Queued to send',
+          description: 'Mmails sends this from Gmail when you are back online.',
+          tone: 'info',
+        });
+        navigate('/', { replace: true });
+      } catch (caught) {
+        setSendError(caught instanceof Error ? caught : new Error('Could not queue the message.'));
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+
     try {
       await api.send({ ...payload, idempotencyKey: key, draftId });
       setSent(true);
       toast({ title: 'Message sent', description: 'Delivered through Gmail.', tone: 'success' });
       navigate('/', { replace: true });
     } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 0) {
+        try {
+          const saved = await saveDraft(accountId, payload, draftId);
+          setDraftId(saved.draft.id);
+          await queueSend(accountId, payload, key, saved.draft.serverDraftId);
+          setSent(true);
+          toast({
+            title: 'Queued to send',
+            description: 'The connection dropped. Mmails sends this when you are back online.',
+            tone: 'info',
+          });
+          navigate('/', { replace: true });
+          return;
+        } catch {
+          // Fall through to the normal error state; the draft is still on screen.
+        }
+      }
       setSendError(caught instanceof Error ? caught : new Error('Sending failed.'));
       toast({
         title: 'Message not sent',
@@ -139,7 +184,7 @@ export function ComposePage() {
     } finally {
       setSending(false);
     }
-  }, [account, buildPayload, draftId, navigate, toast]);
+  }, [account, accountId, buildPayload, draftId, navigate, toast]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -221,13 +266,17 @@ export function ComposePage() {
   };
 
   const saveDraftNow = () => {
-    void api.drafts
-      .save({ ...buildPayload(), draftId })
-      .then((result) => {
-        setDraftId(result.draftId);
+    if (!accountId) return;
+    void saveDraft(accountId, buildPayload(), draftId)
+      .then(({ draft, synced }) => {
+        setDraftId(draft.id);
         setSaveState('saved');
-        setLastSavedAt(result.savedAt);
-        toast({ title: 'Draft saved', tone: 'success' });
+        setLastSavedAt(draft.savedAt);
+        toast({
+          title: synced ? 'Draft saved' : 'Draft saved on this device',
+          description: synced ? undefined : 'Gmail drafts update when you are back online.',
+          tone: 'success',
+        });
       })
       .catch((caught: unknown) => {
         setSaveState('error');
@@ -240,8 +289,8 @@ export function ComposePage() {
       ? 'Finish the address to save'
       : saveState === 'saving'
         ? 'Saving draft…'
-        : saveState === 'saved'
-          ? `Draft saved${lastSavedAt ? ` · ${new Date(lastSavedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}`
+                  : saveState === 'saved'
+          ? `${isOnline() ? 'Draft saved' : 'Draft saved on this device'}${lastSavedAt ? ` · ${new Date(lastSavedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}`
           : saveState === 'error'
             ? 'Draft save failed — try again'
             : dirty

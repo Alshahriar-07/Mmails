@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MMails</string>
+    <string name="startup_title">Starting MMails</string>
+    <string name="startup_body">Preparing the encrypted local store and the local server.</string>
+    <string name="startup_failed_title">MMails could not start</string>
+    <string name="startup_retry">Try again</string>
+    <string name="startup_quit">Close</string>
+</resources>

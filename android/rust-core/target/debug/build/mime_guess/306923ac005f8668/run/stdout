@@ -1,0 +1,1 @@
+cargo:rustc-env=MIME_TYPES_GENERATED_PATH=C:\Users\alsha\OneDrive\Documents\MMAIL\android\rust-core\target\debug\build\mime_guess/306923ac005f8668\out\mime_types_generated.rs

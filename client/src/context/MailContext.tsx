@@ -1,5 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { api, type Category, type SyncStatus } from '../lib/api';
+import { flushOutbox, pendingActions } from '../data/mail-repository';
+import { isOnline } from '../data/platform';
 import { useAuth } from './AuthContext';
 
 const EMPTY_COUNTS: Record<Category, { unread: number; total: number }> = {
@@ -13,8 +24,14 @@ const EMPTY_COUNTS: Record<Category, { unread: number; total: number }> = {
 interface MailContextValue {
   counts: Record<Category, { unread: number; total: number }>;
   syncStatus: SyncStatus | null;
+  online: boolean;
+  /** Queued local actions waiting to reach Gmail. */
+  pending: number;
+  flushing: boolean;
   refreshCounts: () => Promise<void>;
   refreshStatus: () => Promise<void>;
+  refreshPending: () => Promise<void>;
+  flushPending: () => Promise<void>;
 }
 
 const MailContext = createContext<MailContextValue | null>(null);
@@ -24,7 +41,11 @@ export function MailProvider({ children }: { children: ReactNode }) {
   const accountId = me?.account?.id ?? null;
   const [counts, setCounts] = useState(EMPTY_COUNTS);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
+  const [online, setOnline] = useState(isOnline);
+  const [pending, setPending] = useState(0);
+  const [flushing, setFlushing] = useState(false);
   const mounted = useRef(true);
+  const flushingRef = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -58,18 +79,92 @@ export function MailProvider({ children }: { children: ReactNode }) {
     }
   }, [accountId]);
 
+  const refreshPending = useCallback(async () => {
+    if (!accountId) {
+      setPending(0);
+      return;
+    }
+    try {
+      const entries = await pendingActions(accountId);
+      if (mounted.current) setPending(entries.length);
+    } catch {
+      // Local storage may be unavailable; the banner then stays hidden.
+    }
+  }, [accountId]);
+
+  const flushPending = useCallback(async () => {
+    if (!accountId || flushingRef.current) return;
+    flushingRef.current = true;
+    setFlushing(true);
+    try {
+      await flushOutbox(accountId);
+      await refreshPending();
+      if (mounted.current) {
+        void refreshCounts();
+        void refreshStatus();
+      }
+    } finally {
+      flushingRef.current = false;
+      if (mounted.current) setFlushing(false);
+    }
+  }, [accountId, refreshCounts, refreshPending, refreshStatus]);
+
   useEffect(() => {
     if (!accountId) return;
     void refreshStatus();
+    void refreshPending();
     const timer = window.setInterval(() => {
       void refreshStatus();
+      void refreshPending();
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [accountId, refreshStatus]);
+  }, [accountId, refreshStatus, refreshPending]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setOnline(true);
+      void flushPending();
+    };
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [flushPending]);
+
+  // A queued action can only leave the outbox once Gmail answers, so retry on a
+  // slow timer while anything is pending.
+  useEffect(() => {
+    if (!online || pending === 0) return;
+    const timer = window.setInterval(() => void flushPending(), 45_000);
+    return () => window.clearInterval(timer);
+  }, [online, pending, flushPending]);
 
   const value = useMemo(
-    () => ({ counts, syncStatus, refreshCounts, refreshStatus }),
-    [counts, syncStatus, refreshCounts, refreshStatus],
+    () => ({
+      counts,
+      syncStatus,
+      online,
+      pending,
+      flushing,
+      refreshCounts,
+      refreshStatus,
+      refreshPending,
+      flushPending,
+    }),
+    [
+      counts,
+      syncStatus,
+      online,
+      pending,
+      flushing,
+      refreshCounts,
+      refreshStatus,
+      refreshPending,
+      flushPending,
+    ],
   );
 
   return <MailContext.Provider value={value}>{children}</MailContext.Provider>;

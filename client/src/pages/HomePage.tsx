@@ -12,10 +12,12 @@ import {
   SlidersHorizontal,
   Star,
   Trash2,
+  WifiOff,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiRequestError, type Category, type RecentOtp, type Thread } from '../lib/api';
+import { listThreads, setMailboxFlag } from '../data/mail-repository';
 import { CATEGORY_META, CATEGORY_ORDER } from '../lib/categories';
 import { displayName, relativeTime } from '../lib/format';
 import { copyText } from '../lib/otp';
@@ -36,7 +38,7 @@ import { EmptyState, ErrorState, ConversationSkeleton, Spinner } from '../compon
 export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
   const { me } = useAuth();
   const { toast } = useToast();
-  const { counts, refreshCounts, syncStatus, refreshStatus } = useMail();
+  const { counts, refreshCounts, syncStatus, refreshStatus, online, pending, flushPending, refreshPending } = useMail();
   const { threadId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -56,6 +58,7 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<Thread | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
@@ -68,6 +71,7 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  const accountId = me?.account?.id ?? null;
   const pageSize = settings?.pageSize ?? 25;
   const rowHeight = rowHeightFor(settings?.density, settings?.textSize);
   const virtual = useVirtualWindow(scrollRef, listRef, threads.length, rowHeight);
@@ -83,7 +87,8 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
       }
       setError(null);
       try {
-        const response = await api.messages.list({
+        if (!accountId) throw new Error('No connected account.');
+        const response = await listThreads(accountId, {
           category: listCategory,
           starredOnly: view === 'starred',
           sentOnly: view === 'sent',
@@ -92,6 +97,7 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
           pageSize,
         });
         if (id !== requestId.current) return;
+        setCachedAt(response.source === 'cache' ? response.cachedAt : null);
         setThreads((current) => {
           if (!options.append) return response.items;
           const seen = new Set(current.map((item) => item.id));
@@ -110,7 +116,7 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
         }
       }
     },
-    [listCategory, pageSize, view],
+    [accountId, listCategory, pageSize, view],
   );
 
   useEffect(() => {
@@ -201,6 +207,23 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
     void refreshCounts();
   }, [load, refreshCounts]);
 
+  // Mailbox flags go through the repository: offline changes are queued.
+  const flag = useCallback(
+    async (thread: Thread, op: 'read' | 'star' | 'archive' | 'trash' | 'untrash', value: boolean) => {
+      if (!accountId) return;
+      const result = await setMailboxFlag(accountId, op, thread.id, value);
+      if (result.queued) {
+        toast({
+          title: 'Saved on this device',
+          description: 'Mmails applies this change when you are back online.',
+          tone: 'info',
+        });
+        void refreshPending();
+      }
+    },
+    [accountId, refreshPending, toast],
+  );
+
   const runThreadAction = async (
     thread: Thread,
     action: () => Promise<unknown>,
@@ -237,8 +260,7 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
       {
         label: unread ? 'Mark as read' : 'Mark as unread',
         icon: unread ? <MailOpen size={15} /> : <Mail size={15} />,
-        onSelect: () =>
-          void runThreadAction(menuFor, () => api.messages.read(menuFor.id, !unread), unread ? 'Marked as read' : 'Marked as unread'),
+        onSelect: () => void runThreadAction(menuFor, () => flag(menuFor, 'read', !unread), unread ? 'Marked as read' : 'Marked as unread'),
       },
       {
         label: menuFor.isArchived ? 'Move to inbox' : 'Archive',
@@ -246,9 +268,9 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
         onSelect: () =>
           void runThreadAction(
             menuFor,
-            () => api.messages.archive(menuFor.id, !menuFor.isArchived),
+            () => flag(menuFor, 'archive', !menuFor.isArchived),
             menuFor.isArchived ? 'Moved to inbox' : 'Conversation archived',
-            () => api.messages.archive(menuFor.id, menuFor.isArchived),
+            () => flag(menuFor, 'archive', menuFor.isArchived),
           ),
       },
       {
@@ -257,7 +279,7 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
         onSelect: () =>
           void runThreadAction(
             menuFor,
-            () => api.messages.star(menuFor.id, !menuFor.isStarred),
+            () => flag(menuFor, 'star', !menuFor.isStarred),
             menuFor.isStarred ? 'Star removed' : 'Conversation starred',
           ),
       },
@@ -276,12 +298,12 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
         icon: <Trash2 size={15} />,
         destructive: true,
         onSelect: () =>
-          void runThreadAction(menuFor, () => api.messages.trash(menuFor.id), 'Moved to trash', () =>
-            api.messages.untrash(menuFor.id),
+          void runThreadAction(menuFor, () => flag(menuFor, 'trash', true), 'Moved to trash', () =>
+            flag(menuFor, 'untrash', true),
           ),
       },
     ];
-  }, [menuFor, threadId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menuFor, threadId, flag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stories = useMemo(() => {
     const seen = new Set<string>();
@@ -367,6 +389,34 @@ export function HomePage({ view }: { view?: 'starred' | 'sent' }) {
         className="page-scroll"
       >
         <div className="space-y-2 px-2.5">
+          {!online || cachedAt ? (
+            <div className="card flex items-start gap-2 px-2.5 py-2 text-[0.6875rem] leading-relaxed text-ink2" role="status">
+              <WifiOff size={13} className="mt-0.5 shrink-0" aria-hidden />
+              <span>
+                {online
+                  ? 'Showing mail saved on this device. It updates when Gmail answers.'
+                  : 'You are offline. Saved conversations are readable; changes wait on this device.'}
+                {cachedAt ? ` Saved ${relativeTime(cachedAt)}.` : ''}
+              </span>
+            </div>
+          ) : null}
+
+          {pending > 0 ? (
+            <div className="card flex items-center gap-2 px-2.5 py-2 text-[0.6875rem] text-ink2" role="status">
+              <span className="min-w-0 flex-1">
+                {pending} change{pending === 1 ? '' : 's'} waiting to sync with Gmail.
+              </span>
+              <button
+                type="button"
+                onClick={() => void flushPending()}
+                disabled={!online}
+                className="min-h-9 shrink-0 rounded-full px-2.5 font-semibold text-accent hover:bg-accent-soft disabled:opacity-50"
+              >
+                Sync now
+              </button>
+            </div>
+          ) : null}
+
           {stories.length > 0 && !view ? (
             <div className="no-scrollbar flex gap-1 overflow-x-auto px-0.5 pb-1 pt-1">
               {stories.map((story) => (

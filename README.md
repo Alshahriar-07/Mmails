@@ -74,6 +74,33 @@ switching between tools.
 -   Responsive desktop, tablet, and mobile layouts.
 -   Reduced-motion support and touch-friendly mobile controls.
 
+## Local-first web storage
+
+Browsed conversation lists, opened conversations and drafts are cached in the
+browser's IndexedDB (`mmails-local`). Mailbox actions made while offline are held
+in an outbox and replayed against Gmail on reconnect, in order and without
+duplicate sends. Gmail stays the source of truth; the cache is rebuildable and
+can be cleared or exported from Settings.
+
+IndexedDB on the web is **not** encrypted. Clearing browser data removes the
+cache. The Android build uses an encrypted SQLite database protected by the
+Android Keystore instead; see `android/README.md`.
+
+## Bundled sender icons
+
+557 brand marks ship with the app as local SVGs (`client/public/icons/brands`,
+source simple-icons, CC0-1.0). Sender icons are matched on the device against
+trusted domains only: `github.com` and its subdomains resolve to GitHub,
+`github.com.attacker.example` does not. No domain, address or message is sent
+anywhere to fetch an icon, and unknown senders get an initials avatar.
+
+```bash
+npm run icons:build    # regenerate assets and the registry
+npm run icons:verify   # independent inventory check
+```
+
+Attribution and trademark notes: `docs/engineering/icon-attribution.md`.
+
 ## Architecture
 
 ``` text
@@ -615,7 +642,10 @@ live-tested** by the verification results above.
 
 -   [ ] Complete real-account Gmail OAuth and end-to-end testing.
 -   [ ] Validate production deployment and managed database operations.
--   [ ] Add native Android packaging.
+-   [ ] Finish native Android packaging: Rust backend source and Kotlin shell
+    exist under `android/` but are not compiled, and Gmail calls plus native
+    Google sign-in are still outstanding (see
+    `docs/engineering/IMPLEMENTATION_REPORT.md`).
 -   [ ] Add push notifications with Firebase Cloud Messaging.
 -   [ ] Evaluate multi-account support.
 -   [ ] Prepare Google OAuth verification for public availability.

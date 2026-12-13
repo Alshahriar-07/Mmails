@@ -1,0 +1,19 @@
+R_DEF: Internal format may change without notice
+local
+color accent
+color glass_edge
+color ink
+color paper
+drawable ic_launcher_foreground
+drawable splash_background
+mipmap ic_launcher
+string app_name
+string startup_body
+string startup_failed_title
+string startup_quit
+string startup_retry
+string startup_title
+style Theme.Mmails
+style Theme.Mmails.Splash
+xml data_extraction_rules
+xml network_security_config
